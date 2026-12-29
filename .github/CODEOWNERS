@@ -1,0 +1,13 @@
+# AI-Pilot [AAP-820]: review owners for clinical content and privacy files.
+# TODO: the team handles below are placeholders. The product owner must name the
+# real GitHub teams, and branch protection must require code-owner review, before
+# these rules protect anything.
+# Later rules win over earlier ones, so the privacy lines stay after /content/.
+
+/content/                      @TODO-clinical-nutrition-team
+/tests/validation-scenarios/   @TODO-clinical-nutrition-team
+
+/content/consent-notice.ts     @TODO-privacy-compliance-team
+/docs/privacy-withdrawal.md    @TODO-privacy-compliance-team
+/scripts/withdraw-consent.ts   @TODO-privacy-compliance-team
+# TODO: add the admin route file here once it exists (backend/src has no admin route yet).
