@@ -21,6 +21,43 @@ The Dockerfile assumes these entrypoints — keep them stable or update the Dock
 
 Built frontend assets land in `./public` (`wwwroot/` for .NET) — the backend must serve them statically with an SPA fallback. Backends read the port from `$PORT` where the CMD does not pass it explicitly.
 
+## Run
+
+Prerequisites: Docker and Node 22. `npm run dev` uses POSIX inline environment variables, so it runs on Linux and macOS only, not Windows.
+
+1. Install dependencies and start everything:
+
+```sh
+npm ci && npm run dev
+```
+
+2. Open http://localhost:8080/ for the app. The Firestore emulator listens on `localhost:8085`.
+3. In another terminal, seed the emulator with synthetic data (`config/app` with `reportsEnabled: true`):
+
+```sh
+npm run seed
+```
+
+4. Stop the emulator when done:
+
+```sh
+npm run emulator:down
+```
+
+`npm run dev` builds the static frontend into `backend/public` and serves it from the backend, the same way the production image does (see the [Layout contract](#layout-contract)). Variable names are listed in [`.env.example`](.env.example).
+
+## Test
+
+```sh
+docker compose up -d --wait firestore && npm test
+```
+
+For the browser check against the local server (needs `playwright`):
+
+```sh
+node .atlas/live-check.mjs http://localhost:8080 --plain-http
+```
+
 ## How the app is served
 
 After every deploy the `live-check` job of the deploy workflow opens the live site in a browser with `.atlas/live-check.mjs` and fails on a broken page: an uncaught error, a script or API call that fails, an empty page, or an HTTPS-only browser feature used on a plain-HTTP site.
@@ -31,6 +68,6 @@ Run the same check yourself with `node .atlas/live-check.mjs <url>` (needs `play
 
 `.github/workflows/deploy.yml` runs `.atlas/deploy.sh` on every merge to `main`: it builds the root `Dockerfile`, pushes the image and rolls it out, then checks the app answers.
 
-The DevOps Bot stores the cloud key as the secret `GCP_CREDENTIALS` in the `gcp-deploy` environment (only `main` may use it where the GitHub plan allows) and sets the repo variables. Until they exist the job is skipped. The infrastructure itself is in `infra/`.
+The DevOps Bot stores the cloud key as the secret `GCP_CREDENTIALS` in the `gcp-deploy` environment (only `main` may use it where the GitHub plan allows) and sets the repo variables. Until they exist the job is skipped. The infrastructure itself is in `infra/`. See [docs/DEPLOY.md](docs/DEPLOY.md) for settings, redeploy, rollback and pre-launch checks.
 
 **Treat any change under `.github/workflows/` or `.atlas/` as a credential change**: a workflow step on `main` can use the cloud key.
