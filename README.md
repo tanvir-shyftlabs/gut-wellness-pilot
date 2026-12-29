@@ -68,6 +68,6 @@ Run the same check yourself with `node .atlas/live-check.mjs <url>` (needs `play
 
 `.github/workflows/deploy.yml` runs `.atlas/deploy.sh` on every merge to `main`: it builds the root `Dockerfile`, pushes the image and rolls it out, then checks the app answers.
 
-The DevOps Bot stores the cloud key as the secret `GCP_CREDENTIALS` in the `gcp-deploy` environment (only `main` may use it where the GitHub plan allows) and sets the repo variables. Until they exist the job is skipped. The infrastructure itself is in `infra/`.
+The DevOps Bot stores the cloud key as the secret `GCP_CREDENTIALS` in the `gcp-deploy` environment (only `main` may use it where the GitHub plan allows) and sets the repo variables. Until they exist the job is skipped. The infrastructure itself is in `infra/`. See [docs/DEPLOY.md](docs/DEPLOY.md) for settings, redeploy, rollback and pre-launch checks.
 
 **Treat any change under `.github/workflows/` or `.atlas/` as a credential change**: a workflow step on `main` can use the cloud key.
