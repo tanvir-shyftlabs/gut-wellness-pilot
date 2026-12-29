@@ -26,12 +26,17 @@
   },
   "devDependencies": {
     "typescript": "5.9.3",
-    "@types/node": "20.19.43",
+    "@types/node": "22.20.8",
     "@types/react": "18.3.33",
     "@types/react-dom": "18.3.7",
     "eslint": "8.57.1",
     "eslint-config-next": "14.2.35",
     "@eslint/eslintrc": "3.3.7",
-    "vitest": "3.2.7"
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "@next/eslint-plugin-next": {
+      "glob": "10.5.0"
+    }
   }
 }
