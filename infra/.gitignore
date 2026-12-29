@@ -1,0 +1,8 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+# Local endpoint or backend overrides never reach the repo.
+*_override.tf
+dev_endpoint.backend.hcl

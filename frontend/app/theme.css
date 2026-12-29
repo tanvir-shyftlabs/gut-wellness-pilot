@@ -1,0 +1,83 @@
+/* The look approved in prototype v6 (proto-20261229092758-d97f1d). Use these variables, never raw colours.
+ * Set data-theme="dark" on <html> for the dark version; AGENTS.md has the rules. */
+:root, :root[data-theme='light'] {
+  color-scheme: light;
+  --background: #fdf6f0;
+  --foreground: #2a1520;
+  --card: #ffffff;
+  --card-foreground: #2a1520;
+  --muted: #f6e9e4;
+  --muted-foreground: color-mix(in srgb, var(--foreground) 64%, var(--background));
+  --border: #ecd8d1;
+  --primary: #b45309;
+  --primary-foreground: #ffffff;
+  --accent: #9f1239;
+  --accent-foreground: #ffffff;
+  --success: #16a34a;
+  --warning: #d97706;
+  --destructive: #dc2626;
+  --chart-1: #2563eb;
+  --chart-2: #db2777;
+  --chart-3: #059669;
+  --chart-4: #d97706;
+  --chart-5: #7c3aed;
+  --chart-6: #0891b2;
+  --radius: 0.875rem;
+  --font-body: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Fraunces', ui-serif, Georgia, serif;
+  --color-primary: var(--primary);
+  --color-on-primary: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-ink: var(--foreground);
+  --color-canvas: var(--background);
+  --color-surface: var(--card);
+  --color-canvas-soft: var(--muted);
+  --color-hairline: var(--border);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #101218;
+  --foreground: #f3f4f6;
+  --card: #191c24;
+  --card-foreground: #f3f4f6;
+  --muted: #22262f;
+  --muted-foreground: color-mix(in srgb, var(--foreground) 64%, var(--background));
+  --border: #2d323d;
+  --primary: #b45309;
+  --primary-foreground: #ffffff;
+  --accent: #b24161;
+  --accent-foreground: #ffffff;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --destructive: #f87171;
+  --chart-1: #60a5fa;
+  --chart-2: #f472b6;
+  --chart-3: #34d399;
+  --chart-4: #fbbf24;
+  --chart-5: #a78bfa;
+  --chart-6: #22d3ee;
+  --radius: 0.875rem;
+  --font-body: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Fraunces', ui-serif, Georgia, serif;
+  --color-primary: var(--primary);
+  --color-on-primary: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-ink: var(--foreground);
+  --color-canvas: var(--background);
+  --color-surface: var(--card);
+  --color-canvas-soft: var(--muted);
+  --color-hairline: var(--border);
+}
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  background: var(--background);
+  color: var(--foreground);
+}
+h1,
+h2 {
+  font-family: var(--font-heading);
+}
+::selection {
+  background: color-mix(in srgb, var(--primary) 35%, transparent);
+}

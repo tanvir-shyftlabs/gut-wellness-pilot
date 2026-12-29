@@ -1,0 +1,50 @@
+# Deploys to Google Cloud on merge to main (.atlas/deploy.sh). Skipped until the bot sets the variables.
+# The cloud key is a secret in the gcp-deploy environment (main only). Any edit to this file is a credential change.
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cloud-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: ${{ vars.GCP_PROJECT_ID != '' && vars.GCP_REGION != '' && vars.GCP_IMAGE_REPOSITORY != '' && vars.GCP_SERVICE != '' && vars.APP_URL != '' }}
+    runs-on: ubuntu-latest
+    environment: gcp-deploy
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Deploy
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ vars.GCP_REGION }}
+          GCP_IMAGE_REPOSITORY: ${{ vars.GCP_IMAGE_REPOSITORY }}
+          GCP_SERVICE: ${{ vars.GCP_SERVICE }}
+          APP_URL: ${{ vars.APP_URL }}
+          GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
+          APP_ENV: ${{ secrets.APP_ENV }}
+        run: bash .atlas/deploy.sh
+  live-check:
+    # Opens the deployed site in a browser and fails on a broken page. No cloud key reaches this job.
+    needs: deploy
+    if: ${{ vars.APP_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Open the live site in a browser
+        env:
+          LIVE_CHECK_URL: ${{ vars.APP_URL }}
+        run: |
+          work="$RUNNER_TEMP/live-check"
+          mkdir -p "$work" && cp .atlas/live-check.mjs "$work/live-check.mjs"
+          cd "$work"
+          npm install --no-save --no-audit --no-fund playwright@1.64.1
+          npx playwright install --with-deps chromium
+          node live-check.mjs
