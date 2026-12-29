@@ -1,6 +1,11 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { loadConfig } = require('./lib/config');
+const { log } = require('./lib/logger');
+
+// AI-Pilot [AAP-819]: validate env at startup; all variables have defaults
+loadConfig();
 
 const port = Number(process.env.PORT) || 3000;
 const publicDir = path.resolve(__dirname, '..', 'public');
@@ -16,9 +21,14 @@ function sendJson(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+// AI-Pilot [AAP-819]: static health body, no Firestore call
+function health(req, res) {
+  return sendJson(res, 200, { status: 'ok' });
+}
+
 // API routes live under /api; add handlers here.
 function handleApi(req, res, pathname) {
-  if (pathname === '/api/health') return sendJson(res, 200, { status: 'ok' });
+  if (pathname === '/api/health') return health(req, res);
   return sendJson(res, 404, { error: 'Not found' });
 }
 
@@ -34,13 +44,9 @@ function findFile(pathname) {
   return null;
 }
 
-const server = http.createServer((req, res) => {
-  let pathname;
-  try {
-    pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-  } catch {
-    return sendJson(res, 400, { error: 'Bad request' });
-  }
+function route(req, res, pathname) {
+  // AI-Pilot [AAP-819]: /health matched before the API and static fallback
+  if (pathname === '/health') return health(req, res);
   if (pathname === '/api' || pathname.startsWith('/api/')) return handleApi(req, res, pathname);
   if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { error: 'Method not allowed' });
   const file = findFile(pathname) || path.join(publicDir, 'index.html');
@@ -49,6 +55,49 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
     res.end(req.method === 'HEAD' ? undefined : data);
   });
+}
+
+// AI-Pilot [AAP-819]: global error handler; logs name/code only, never message or request data
+function handleError(err, req, res, pathname) {
+  const code = err && (err.code || err.name);
+  const errorCode = typeof code === 'string' || typeof code === 'number' ? String(code).slice(0, 64) : 'unknown';
+  if (errorCode === 'payload_too_large') {
+    if (!res.headersSent) {
+      res.writeHead(413, { 'Content-Type': 'application/json', Connection: 'close' });
+      res.end(JSON.stringify({ error: 'payload_too_large' }));
+    }
+    res.on('finish', () => req.destroy());
+    return;
+  }
+  log({ severity: 'ERROR', route: pathname, method: req.method, errorCode });
+  if (res.headersSent) return res.destroy();
+  sendJson(res, 500, { error: 'internal' });
+}
+
+const server = http.createServer((req, res) => {
+  // AI-Pilot [AAP-819]: request log with pathname only, never the query string
+  const started = process.hrtime.bigint();
+  let logRoute;
+  try {
+    logRoute = new URL(req.url, 'http://localhost').pathname;
+  } catch {
+    logRoute = undefined;
+  }
+  res.on('finish', () => {
+    const durationMs = Number(process.hrtime.bigint() - started) / 1e6;
+    log({ severity: 'INFO', route: logRoute, method: req.method, status: res.statusCode, durationMs: Math.round(durationMs) });
+  });
+
+  let pathname;
+  try {
+    pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+  } catch {
+    return sendJson(res, 400, { error: 'Bad request' });
+  }
+  Promise.resolve()
+    .then(() => route(req, res, pathname))
+    .catch((err) => handleError(err, req, res, logRoute));
 });
 
-server.listen(port, () => console.log(`Listening on ${port}`));
+// AI-Pilot [AAP-819]: structured startup log
+server.listen(port, () => log({ severity: 'INFO', outcome: 'listening' }));
