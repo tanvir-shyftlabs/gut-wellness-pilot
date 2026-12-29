@@ -1,5 +1,11 @@
 {
   "name": "gut-wellness-pilot",
   "version": "0.0.0",
-  "private": true
+  "private": true,
+  "scripts": {
+    "lint": "npm --prefix frontend run lint && npm --prefix backend run lint --if-present",
+    "typecheck": "npm --prefix frontend run typecheck && npm --prefix backend run typecheck --if-present",
+    "build": "npm --prefix frontend run build && npm --prefix backend run build --if-present",
+    "test": "npm --prefix frontend test && npm --prefix backend test"
+  }
 }
