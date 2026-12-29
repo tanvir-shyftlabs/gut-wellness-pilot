@@ -71,3 +71,16 @@ Run the same check yourself with `node .atlas/live-check.mjs <url>` (needs `play
 The DevOps Bot stores the cloud key as the secret `GCP_CREDENTIALS` in the `gcp-deploy` environment (only `main` may use it where the GitHub plan allows) and sets the repo variables. Until they exist the job is skipped. The infrastructure itself is in `infra/`. See [docs/DEPLOY.md](docs/DEPLOY.md) for settings, redeploy, rollback and pre-launch checks.
 
 **Treat any change under `.github/workflows/` or `.atlas/` as a credential change**: a workflow step on `main` can use the cloud key.
+
+## Decisions
+
+Architecture Decision Records (ADRs) explain choices that look odd without context. Read the relevant one before changing what it covers.
+
+- [Architecture Decision Records in docs/adr/](docs/adr/) — the full folder
+- [0001 Firestore instead of MongoDB/Redis](docs/adr/0001-firestore-instead-of-mongodb-redis.md) — GCP-native data store; the provisioned `MONGODB_URI` and `REDIS_URL` stay unused
+- [0002 One image, three APP_MODE services](docs/adr/0002-one-image-three-app-mode-services.md) — one build and test run; each mode exposes only its own routes
+- [0003 Session in browser memory, no health data stored](docs/adr/0003-session-in-browser-memory-no-health-data.md) — no server-side answers or reports to retain or leak
+- [0004 Rate-limit slots reserved before the model call](docs/adr/0004-rate-limit-slots-reserved-before-model-call.md) — concurrent requests cannot overshoot caps or cost
+- [0005 Layout contract instead of Next.js route handlers](docs/adr/0005-layout-contract-backend-frontend.md) — one process serves the static frontend and the `/api` backend
+- [0006 Content Security Policy for Next.js inline scripts](docs/adr/0006-csp-script-policy-nextjs-inline-scripts.md) — build-time hashes, since a static export cannot use nonces
+- [Deployment guide in docs/DEPLOY.md](docs/DEPLOY.md) — settings, redeploy, rollback and pre-launch checks

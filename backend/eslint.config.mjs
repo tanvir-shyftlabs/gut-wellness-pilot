@@ -8,7 +8,7 @@ export default [
       ecmaVersion: 2022,
       globals: {
         require: 'readonly', module: 'writable', process: 'readonly', console: 'readonly',
-        __dirname: 'readonly', __filename: 'readonly', Buffer: 'readonly', URL: 'readonly',
+        __dirname: 'readonly', __filename: 'readonly', Buffer: 'readonly', URL: 'readonly', fetch: 'readonly',
         setTimeout: 'readonly', clearTimeout: 'readonly', setInterval: 'readonly', clearInterval: 'readonly',
       },
     },

@@ -11,10 +11,13 @@
     "emulator:down": "docker compose down",
     "dev": "npm run emulator:up && npm run build:app && PORT=8080 FIRESTORE_EMULATOR_HOST=localhost:8085 VERTEX_FAKE=true SYNTHETIC_MODE=true GCP_PROJECT=demo-gut-wellness node backend/src/index.js",
     "seed": "FIRESTORE_EMULATOR_HOST=${FIRESTORE_EMULATOR_HOST:-localhost:8085} GCP_PROJECT=demo-gut-wellness tsx scripts/seed-emulator.ts",
-    "test": "npm --prefix frontend test && npm --prefix backend test"
+    "test": "npm --prefix frontend test && npm --prefix backend test && tsx --test tests/*.test.ts"
   },
   "devDependencies": {
     "@google-cloud/firestore": "9.4.1",
     "tsx": "4.23.18"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
   }
 }
