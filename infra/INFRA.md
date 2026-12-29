@@ -4,17 +4,19 @@
 
 | | |
 |---|---|
-| Status | Not applied yet (rendered by Atlas, nothing created) |
+| Status | Applied 2026-12-29T15:26:17.413Z |
 | Cloud | Google Cloud us-central1 |
 | Module catalog | 0.3.0 (copied into `modules/`) |
 | State | `gs://atlas-tf-state-smooth-ace-479910-g0/arch-2026122910245-7a6ef/production` |
+| Terraform | 1.17.3 |
+| Last plan | 3 to add, 0 to change, 0 to replace, 0 to destroy |
 
 ## Components
 
 | Component | Module | Resources | Key outputs |
 |---|---|---|---|
-| cloud_run | web-service | – | – |
-| artifact_registry | registry | – | – |
+| cloud_run | web-service | 2 | url = https://arch-2026122910245-7a6ef-mdkfn2i2tq-uc.a.run.app<br>service_name = arch-2026122910245-7a6ef |
+| artifact_registry | registry | 1 | id = projects/smooth-ace-479910-g0/locations/us-central1/repositories/arch-2026122910245-7a6ef |
 
 ## Changing this infrastructure
 
