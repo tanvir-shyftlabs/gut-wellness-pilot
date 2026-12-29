@@ -1,0 +1,12 @@
+# AI-Pilot [AAP-816]: local Firestore emulator on localhost:8085
+services:
+  firestore:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:504.0.0-emulators
+    command: gcloud emulators firestore start --host-port=0.0.0.0:8085
+    ports:
+      - "127.0.0.1:8085:8085"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8085/"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
