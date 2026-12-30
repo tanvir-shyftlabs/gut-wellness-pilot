@@ -18,6 +18,15 @@ export function setAnswer(diet: Diet | null, answers: Answers, questionId: strin
   return Object.fromEntries(Object.entries(next).filter(([id]) => visible.has(id)));
 }
 
+// AI-Pilot [AAP-836]: POST /api/report answers; a list only for multi-select questions
+export function toReportRecord(diet: Diet | null, answers: Answers): Record<string, string | string[]> {
+  return Object.fromEntries(
+    visibleQuestions(diet, answers)
+      .filter(q => answers[q.id]?.length)
+      .map(q => [q.id, q.multi ? answers[q.id] : answers[q.id][0]]),
+  );
+}
+
 export function toReportAnswers(diet: Diet | null, answers: Answers): { questionId: string; optionId: string }[] {
   return visibleQuestions(diet, answers).flatMap(q => (answers[q.id] ?? []).map(optionId => ({ questionId: q.id, optionId })));
 }
