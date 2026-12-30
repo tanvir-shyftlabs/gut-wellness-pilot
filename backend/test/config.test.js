@@ -9,6 +9,7 @@ const defaults = {
   REPORT_DAILY_CAP: 100,
   REPORT_SESSION_CAP: 5,
   REPORT_IP_PER_MIN: 10,
+  EVENTS_DAILY_CAP: 10000,
   CONSENT_RETENTION_MONTHS: 12,
 };
 
@@ -31,4 +32,9 @@ test('flags parse "false" as false and "true" as true; numbers coerce', () => {
 test('invalid numbers are rejected', () => {
   assert.throws(() => loadConfig({ REPORT_DAILY_CAP: '-1' }));
   assert.throws(() => loadConfig({ REPORT_DAILY_CAP: 'abc' }));
+});
+
+// AI-Pilot [AAP-825]: EVENTS_DAILY_CAP parses from env
+test('EVENTS_DAILY_CAP coerces to a number', () => {
+  assert.strictEqual(loadConfig({ EVENTS_DAILY_CAP: '5' }).EVENTS_DAILY_CAP, 5);
 });
