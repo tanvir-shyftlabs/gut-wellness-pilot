@@ -159,8 +159,10 @@ const DUR = ['dur_lt5s', 'dur_5_10s', 'dur_10_20s', 'dur_20_40s', 'dur_gt40s'];
 
 test.beforeEach(async () => {
   if (!emulator) return;
-  // only this file writes the report caps and config/app, and its tests run one at a time
+  // only this file writes the report caps and config/app, and its tests run one at a time;
+  // the shared SESSION is reset too, or its REPORT_SESSION_CAP runs out across tests
   await db().collection('rate_limits').doc(`global-${today()}`).delete();
+  await sessionDoc(SESSION).delete();
   await db().collection('config').doc('app').delete();
   for (const k of ['REPORT_DAILY_CAP', 'REPORT_SESSION_CAP']) delete process.env[k];
 });
