@@ -68,10 +68,12 @@ function ConsentAlert({ children, onRetry }: { children: string; onRetry?: () =>
   );
 }
 
-// AI-Pilot [AAP-832]: shown instead of the form while the pilot is closed
+// AI-Pilot [AAP-832]: shown instead of the form while the pilot is closed; announced and focused on mount
 function ClosedPanel() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => { ref.current?.focus(); }, []);
   return (
-    <section className="flex gap-4 rounded-2xl bg-muted/60 p-4">
+    <section ref={ref} role="status" tabIndex={-1} className="flex gap-4 rounded-2xl bg-muted/60 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
         <Lock className="size-5" aria-hidden />
       </span>
@@ -130,11 +132,16 @@ export function Consent() {
     }
   };
 
-  const banner = config?.synthetic && (
-    <p role="status" className="flex items-center gap-2 rounded-xl bg-muted px-4 py-3 text-sm font-medium">
-      <FlaskConical className="size-5 shrink-0" aria-hidden />
-      Synthetic data only. Do not enter real details.
-    </p>
+  // AI-Pilot [AAP-832]: live region mounted empty from first paint, filled once config says synthetic
+  const banner = (
+    <div role="status" className="empty:-mb-6">
+      {config?.synthetic && (
+        <p className="flex items-center gap-2 rounded-xl bg-muted px-4 py-3 text-sm font-medium">
+          <FlaskConical className="size-5 shrink-0" aria-hidden />
+          Synthetic data only. Do not enter real details.
+        </p>
+      )}
+    </div>
   );
   const heading = (
     <div className="flex flex-col gap-2">
@@ -145,12 +152,13 @@ export function Consent() {
 
   if (phase !== 'ready') {
     return (
-      <Page className="max-w-xl gap-6 px-6 py-8">
+      <Page className="max-w-xl gap-6 px-6 py-8" busy={phase === 'loading'}>
         {banner}
         <StepBar step={0} fill={0.4} />
         {heading}
         {phase === 'loading' && (
-          <div aria-busy="true" aria-label="Loading" className="flex flex-col gap-3">
+          <div role="status" className="flex flex-col gap-3">
+            <span className="sr-only">Loading</span>
             {['w-full', 'w-11/12', 'w-2/3'].map(w => (
               <div key={w} className={cn('h-4 rounded bg-muted', w, !still && 'animate-pulse')} />
             ))}
@@ -194,21 +202,23 @@ export function Consent() {
         </Tick>
       </fieldset>
       <div className="flex flex-col gap-2">
+        {/* AI-Pilot [AAP-832]: button stays focusable while busy; only an unticked form dims it */}
         <StatefulButton
-          disabled={!ready || busy}
+          disabled={!ready}
           aria-disabled={!ready || busy}
+          aria-busy={busy}
           aria-describedby="consent-helper"
           className="h-12 w-full bg-primary text-primary-foreground hover:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
           onClick={onAgree}
         >
           Agree and continue
         </StatefulButton>
-        <p id="consent-helper" className="text-center text-xs text-muted-foreground">
-          {submit === 'done' ? 'Thank you.' : ready ? 'Thank you. Nothing is saved after your report.' : 'Tick both boxes to continue.'}
+        <p id="consent-helper" className="min-h-4 text-center text-xs text-muted-foreground">
+          {submit === 'done' ? 'Thank you.' : submit === 'submitting' ? null : ready ? 'Thank you. Nothing is saved after your report.' : 'Tick both boxes to continue.'}
         </p>
         {config?.privacyContactEmail && (
           <p className="text-center text-xs text-muted-foreground">
-            Questions: <a href={`mailto:${config.privacyContactEmail}`} className="underline underline-offset-4">{config.privacyContactEmail}</a>
+            Questions: <a href={`mailto:${config.privacyContactEmail}`} className="inline-block py-3 underline underline-offset-4">{config.privacyContactEmail}</a>
           </p>
         )}
       </div>
