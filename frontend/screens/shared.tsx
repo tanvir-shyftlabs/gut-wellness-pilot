@@ -5,7 +5,8 @@ import { cn } from '@/lib/utils';
 const ease = [0.16, 1, 0.3, 1] as const;
 
 /** Every screen enters the same way, so the journey feels like one surface. */
-export function Page({ className, children }: { className?: string; children: ReactNode }) {
+// AI-Pilot [AAP-832]: optional busy flag exposed as aria-busy on the screen container
+export function Page({ className, children, busy }: { className?: string; children: ReactNode; busy?: boolean }) {
   const still = useReducedMotion();
   return (
     <motion.main
@@ -13,6 +14,7 @@ export function Page({ className, children }: { className?: string; children: Re
       animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
       transition={{ duration: 0.5, ease }}
       className={cn('mx-auto flex min-h-full w-full flex-col', className)}
+      aria-busy={busy || undefined}
     >
       {children}
     </motion.main>
