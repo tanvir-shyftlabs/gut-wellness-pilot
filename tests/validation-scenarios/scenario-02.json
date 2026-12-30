@@ -1,0 +1,18 @@
+{
+  "id": "synthetic-02",
+  "status": "draft-unapproved",
+  "input": {
+    "answers": [
+      { "questionId": "weekly-symptoms", "optionId": "symptom-blood-in-stool" },
+      { "questionId": "sleep-hours", "optionId": "sleep-7-8h" }
+    ],
+    "age": 45,
+    "bmi": 27,
+    "diet": "vegetarian"
+  },
+  "expected": {
+    "scores": { "meals": 0, "hydration": 0, "sleep": 0, "stress": 0, "activity": 0, "symptoms": 3 },
+    "redFlags": ["blood-in-stool"],
+    "consultRequired": true
+  }
+}

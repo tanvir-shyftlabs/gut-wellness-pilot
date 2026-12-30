@@ -1,0 +1,20 @@
+{
+  "id": "synthetic-03",
+  "status": "draft-unapproved",
+  "input": {
+    "answers": [
+      { "questionId": "nonveg-cooking-method", "optionId": "cooking-fried" },
+      { "questionId": "water-intake", "optionId": "water-2-3l" },
+      { "questionId": "sleep-hours", "optionId": "sleep-7-8h" },
+      { "questionId": "weekly-symptoms", "optionId": "symptom-none" }
+    ],
+    "age": 52,
+    "bmi": 31,
+    "diet": "non-vegetarian"
+  },
+  "expected": {
+    "scores": { "meals": 3, "hydration": 0, "sleep": 0, "stress": 0, "activity": 0, "symptoms": 0 },
+    "redFlags": [],
+    "consultRequired": false
+  }
+}
