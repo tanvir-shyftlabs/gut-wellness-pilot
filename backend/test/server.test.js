@@ -38,3 +38,56 @@ test('GET /api/health returns 200 ok', async () => {
     child.kill();
   }
 });
+
+// AI-Pilot [AAP-822]: spawned-server checks for APP_MODE gating
+async function startMode(appMode) {
+  const port = await freePort();
+  const env = { ...process.env, PORT: String(port) };
+  delete env.APP_MODE;
+  if (appMode !== undefined) env.APP_MODE = appMode;
+  const child = spawn(process.execPath, [path.join(__dirname, '..', 'src', 'index.js')], { env, stdio: 'ignore' });
+  for (let i = 0; i < 50; i++) {
+    try {
+      await fetch(`http://127.0.0.1:${port}/health`);
+      return { port, child };
+    } catch {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+  child.kill();
+  throw new Error('server did not start');
+}
+
+test('APP_MODE=admin: GET / is 404 with empty body', async () => {
+  const { port, child } = await startMode('admin');
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/`);
+    assert.strictEqual(res.status, 404);
+    assert.strictEqual(await res.text(), '');
+  } finally {
+    child.kill();
+  }
+});
+
+test('APP_MODE unset: GET /study is 404 empty, /health is 200', async () => {
+  const { port, child } = await startMode(undefined);
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/study`);
+    assert.strictEqual(res.status, 404);
+    assert.strictEqual(await res.text(), '');
+    assert.strictEqual((await fetch(`http://127.0.0.1:${port}/health`)).status, 200);
+  } finally {
+    child.kill();
+  }
+});
+
+test('APP_MODE=bogus: exits non-zero and logs invalid_app_mode', async () => {
+  const child = spawn(process.execPath, [path.join(__dirname, '..', 'src', 'index.js')], {
+    env: { ...process.env, PORT: String(await freePort()), APP_MODE: 'bogus' },
+  });
+  let out = '';
+  child.stdout.on('data', (d) => (out += d));
+  const code = await new Promise((r) => child.on('exit', r));
+  assert.notStrictEqual(code, 0);
+  assert.match(out, /"errorCode":"invalid_app_mode"/);
+});

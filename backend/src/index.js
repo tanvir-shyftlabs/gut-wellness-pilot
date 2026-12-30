@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { loadConfig } = require('./lib/config');
 const { log } = require('./lib/logger');
+const { parseAppMode, appModeGuard, listAssets } = require('./lib/app-mode');
 const { handleFeedback } = require('./api/feedback');
 // AI-Pilot [AAP-825]: public funnel-event handler
 const { handleEvents } = require('./api/events');
@@ -16,6 +17,16 @@ const port = Number(process.env.PORT) || 3000;
 const publicDir = path.resolve(__dirname, '..', 'public');
 // AI-Pilot [AAP-823]: hash inline bootstrap scripts once at startup
 const scriptHashes = inlineScriptHashes(publicDir);
+
+// AI-Pilot [AAP-822]: fail startup on unknown APP_MODE, before listen
+let appMode;
+try {
+  appMode = parseAppMode();
+} catch (err) {
+  log({ severity: 'ERROR', errorCode: err.code || 'invalid_app_mode' });
+  process.exit(1);
+}
+const guard = appModeGuard(appMode, listAssets(publicDir));
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
@@ -109,6 +120,8 @@ const server = http.createServer((req, res) => {
   } catch {
     return sendJson(res, 400, { error: 'Bad request' });
   }
+  // AI-Pilot [AAP-822]: allowlist runs before any handler or SPA fallback
+  if (!guard(req, res, pathname)) return;
   Promise.resolve()
     .then(() => route(req, res, pathname))
     .catch((err) => handleError(err, req, res, logRoute));
