@@ -72,6 +72,11 @@ test('/api/* responses are no-store, /health is not', async () => {
     const missing = await get('/api/nope');
     assert.strictEqual(missing.status, 404);
     assert.strictEqual(missing.headers.get('cache-control'), 'no-store');
+    // AI-Pilot [AAP-823]: APP_MODE guard 404s on /api/* are no-store too
+    const blocked = await get('/api/admin/consent/withdraw');
+    assert.strictEqual(blocked.status, 404);
+    assert.strictEqual(blocked.headers.get('cache-control'), 'no-store');
+    assert.strictEqual(blocked.headers.get('x-content-type-options'), 'nosniff');
     assert.notStrictEqual((await get('/health')).headers.get('cache-control'), 'no-store');
   });
 });

@@ -46,8 +46,6 @@ function health(req, res) {
 
 // API routes live under /api; add handlers here.
 function handleApi(req, res, pathname) {
-  // AI-Pilot [AAP-823]: API responses are never cached
-  res.setHeader('Cache-Control', 'no-store');
   if (pathname === '/api/health') return health(req, res);
   // AI-Pilot [AAP-826]: anonymous feedback route
   if (pathname === '/api/feedback') return handleFeedback(req, res);
@@ -120,6 +118,8 @@ const server = http.createServer((req, res) => {
   } catch {
     return sendJson(res, 400, { error: 'Bad request' });
   }
+  // AI-Pilot [AAP-823]: API responses are never cached, incl. guard 404s
+  if (pathname === '/api' || pathname.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
   // AI-Pilot [AAP-822]: allowlist runs before any handler or SPA fallback
   if (!guard(req, res, pathname)) return;
   Promise.resolve()
