@@ -1,9 +1,9 @@
-const { GoogleGenAI, Type } = require('@google/genai');
+const { GoogleGenAI, Type, ThinkingLevel } = require('@google/genai');
 
 // AI-Pilot [AAP-849]: per-call limit; the call is aborted, not just abandoned
 const REQUEST_TIMEOUT_MS = 45000;
 // AI-Pilot [AAP-849]: statuses that move the next attempt to the next model
-const FALLBACK_STATUSES = new Set([403, 404, 429, 500, 503]);
+const FALLBACK_STATUSES = new Set([400, 403, 404, 429, 500, 503]);
 
 const str = { type: Type.STRING };
 const strList = { type: Type.ARRAY, items: str };
@@ -113,8 +113,8 @@ async function generate(prompt, config, { prev } = {}, deps = {}) {
         maxOutputTokens: config.REPORT_MAX_OUTPUT_TOKENS,
         responseMimeType: 'application/json',
         responseSchema,
-        // thinking tokens count against maxOutputTokens, so none are allowed
-        thinkingConfig: { thinkingBudget: 0 },
+        // thinking tokens count against maxOutputTokens; low keeps them small (lite models reject thinkingBudget: 0 with 400)
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         abortSignal,
       },
     });

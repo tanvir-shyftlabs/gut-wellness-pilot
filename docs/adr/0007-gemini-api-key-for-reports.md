@@ -15,8 +15,8 @@ On the free tier (30 Dec 2026), `gemini-3.5-flash-lite` and `gemini-3.1-flash-li
 - Reports use the Gemini API with an API key, through `@google/genai`, in `backend/src/lib/gemini.js`.
 - `GEMINI_API_KEY` is a secret (Secret Manager, never `APP_ENV`, never logged or sent to the browser). `GEMINI_MODELS` lists models in order and has no default. `AI_FAKE=true` returns the sample report with no outside call.
 - Each call waits at most 45 seconds and is then aborted. The SDK's own retries are off.
-- A report makes at most 2 calls. After a 403, 404, 429, 500, 503 or timeout, the second call uses the next model in `GEMINI_MODELS`; otherwise (bad format, diet mismatch, cut off, or no next model) it retries the same model.
-- Thinking is turned off (`thinkingBudget: 0`) so thinking tokens cannot use up `REPORT_MAX_OUTPUT_TOKENS`.
+- A report makes at most 2 calls. After a 400, 403, 404, 429, 500, 503 or timeout, the second call uses the next model in `GEMINI_MODELS`; otherwise (bad format, diet mismatch, cut off, or no next model) it retries the same model.
+- Thinking is set to `thinkingLevel: LOW` (at most about 124 thinking tokens in tests) so thinking cannot use up `REPORT_MAX_OUTPUT_TOKENS`. The lite models reject `thinkingBudget: 0` with HTTP 400.
 - Without a key or a model (and without `AI_FAKE`), `/api/report` answers `503 not_configured` before any slot or counter is used. The app still starts and `/health` stays 200.
 - Failure logs carry only the model name, the HTTP status and a short reason.
 

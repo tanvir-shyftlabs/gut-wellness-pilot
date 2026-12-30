@@ -1,4 +1,4 @@
-// AI-Pilot [AAP-849]: Gemini client: model fallback, timeout abort, no SDK retries, thinking off, fake mode
+// AI-Pilot [AAP-849]: Gemini client: model fallback, timeout abort, no SDK retries, low thinking level, fake mode
 const test = require('node:test');
 const assert = require('node:assert');
 const { generate, parseModels, isAiConfigured, pickModel, assertFakeAllowed, FAKE_OUTPUT } = require('../src/lib/gemini');
@@ -43,7 +43,7 @@ async function twoAttempts(cfg, s, timeoutMs) {
   return generate('prompt', cfg, { attempt: 1, prev }, { client: s.client, timeoutMs });
 }
 
-for (const status of [403, 404, 429, 500, 503]) {
+for (const status of [400, 403, 404, 429, 500, 503]) {
   test(`${status} on model A: attempt 2 uses model B`, async () => {
     const s = stub(fail(status), () => good);
     assert.deepStrictEqual(await twoAttempts(config, s), FAKE_OUTPUT);
@@ -92,12 +92,13 @@ test('statuses map to short reasons', async () => {
   }
 });
 
-test('request: thinking off, JSON schema, max tokens and an abort signal', async () => {
+test('request: thinking level low, JSON schema, max tokens and an abort signal', async () => {
   const s = stub(() => good);
   await generate('the prompt', config, {}, { client: s.client });
   const req = s.requests[0];
   assert.strictEqual(req.contents, 'the prompt');
-  assert.deepStrictEqual(req.config.thinkingConfig, { thinkingBudget: 0 });
+  assert.deepStrictEqual(req.config.thinkingConfig, { thinkingLevel: 'LOW' });
+  assert.ok(!('thinkingBudget' in req.config.thinkingConfig));
   assert.strictEqual(req.config.maxOutputTokens, 2048);
   assert.strictEqual(req.config.responseMimeType, 'application/json');
   assert.ok(req.config.responseSchema);
@@ -161,7 +162,7 @@ test('pickModel: first model, next on fallback, same otherwise', () => {
   assert.strictEqual(pickModel(config, { model: 'model-a', reason: 'timeout' }), 'model-b');
   assert.strictEqual(pickModel(config, { model: 'model-a', status: 429, reason: 'busy' }), 'model-b');
   assert.strictEqual(pickModel(config, { model: 'model-a', reason: 'diet mismatch' }), 'model-a');
-  assert.strictEqual(pickModel(config, { model: 'model-a', status: 400, reason: 'blocked' }), 'model-a');
+  assert.strictEqual(pickModel(config, { model: 'model-a', status: 400, reason: 'blocked' }), 'model-b');
   assert.strictEqual(pickModel(config, { model: 'model-b', status: 503, reason: 'busy' }), 'model-b');
 });
 

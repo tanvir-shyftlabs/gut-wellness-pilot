@@ -75,7 +75,7 @@ Names match `.env.example`.
 
 - Local: `.env`, read by `npm run dev`.
 - Deployed, plain variables: the `APP_ENV` secret.
-- `GEMINI_API_KEY` goes in Secret Manager the same way as `IP_HASH_SECRET`. Never put it in `APP_ENV`. Without it (or without `GEMINI_MODELS`), `/api/report` answers `503 not_configured` and `/health` stays 200. Each model call waits at most 45 s, at most 2 calls per report; a 403, 404, 429, 500, 503 or timeout moves to the next model.
+- `GEMINI_API_KEY` goes in Secret Manager the same way as `IP_HASH_SECRET`. Never put it in `APP_ENV`. Without it (or without `GEMINI_MODELS`), `/api/report` answers `503 not_configured` and `/health` stays 200. Each model call waits at most 45 s, at most 2 calls per report; a 400, 403, 404, 429, 500, 503 or timeout moves to the next model.
 - `REAL_USER_TESTING_ENABLED=true` blocks report generation (`503 ai_blocked_real_users`) unless `AI_FAKE=true`, because free-tier Gemini content may be used by Google. See [ADR 0007](adr/0007-gemini-api-key-for-reports.md).
 - `IP_HASH_SECRET` goes in Secret Manager. `.atlas/deploy.sh` has no `--set-secrets` step, so mounting it on the service is a manual or DevOps step. Do not put it in `APP_ENV`.
 - `IAP_CLIENT_ID` is a secret. Set it through the deploy secret store and never commit it.
