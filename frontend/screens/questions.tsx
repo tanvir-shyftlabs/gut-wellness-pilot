@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, Check, Info, TriangleAlert } from 'lucide-react';
 import { go } from '@/lib/router';
@@ -6,36 +6,50 @@ import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/misc';
 import { Page, StepBar } from './shared';
 import { Tooltip } from '@/components/aceternity/tooltip-card';
-import { activeDiet, adaptiveNote, questionsFor, topic, topics } from '@/data';
+import { topic, topics } from '@/data';
 import { cn } from '@/lib/utils';
-import { DietTag } from './shared';
+import { useSession } from '@/lib/session';
+import { setAnswer, visibleQuestions } from '@/lib/engine';
 
-const NONE = 'None of these';
+// AI-Pilot [AAP-833]: exclusive "none" options come from content
+const NONE_IDS = ['symptom-none', 'condition-none'];
 
+// AI-Pilot [AAP-833]: questions follow session diet via the engine; answers are option IDs in session state
 export function Questions() {
-  const diet = activeDiet();
-  const questions = useMemo(() => questionsFor(diet), [diet]);
-  const [i, setI] = useState(0);
+  const { diet, answers, setAnswers } = useSession();
+  const questions = visibleQuestions(diet, answers);
+  const [pos, setI] = useState(0);
   const [dir, setDir] = useState(1);
-  const [answers, setAnswers] = useState<Record<number, string[]>>({});
+  const i = Math.min(pos, questions.length - 1);
   const q = questions[i];
   const t = topic(q.topic);
-  const picked = answers[i] ?? [];
-  const flagged = !!q.redFlag && picked.includes(q.redFlag);
+  const picked = answers[q.id] ?? [];
+  const flagged = picked.includes('symptom-blood-in-stool');
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const moved = useRef(false);
+  useEffect(() => { if (moved.current) headingRef.current?.focus(); }, [i]);
 
+  const choose = (ids: string[]) => setAnswers(setAnswer(diet, answers, q.id, ids));
   const toggle = (o: string) => {
-    let next: string[];
-    if (!q.multi) next = [o];
-    else if (o === NONE) next = picked.includes(NONE) ? [] : [NONE];
-    else {
-      const base = picked.filter(x => x !== NONE);
-      next = picked.includes(o) ? base.filter(x => x !== o) : [...base, o];
-    }
-    setAnswers({ ...answers, [i]: next });
+    if (!q.multi) return choose([o]);
+    if (NONE_IDS.includes(o)) return choose(picked.includes(o) ? [] : [o]);
+    const base = picked.filter(x => !NONE_IDS.includes(x));
+    choose(picked.includes(o) ? base.filter(x => x !== o) : [...base, o]);
+  };
+  const onRadioKey = (e: KeyboardEvent, k: number) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const n = (k + step + q.options.length) % q.options.length;
+    optionRefs.current[n]?.focus();
+    choose([q.options[n].id]);
   };
   const last = i === questions.length - 1;
+  const tabbable = Math.max(0, q.options.findIndex(o => picked.includes(o.id)));
 
   const move = (d: number) => {
+    moved.current = true;
     setDir(d);
     if (d > 0 && last) return go('generating');
     setI(i + d);
@@ -58,12 +72,12 @@ export function Questions() {
             </span>
           ))}
         </div>
-        <span className="text-sm tabular-nums text-muted-foreground">{i + 1} of {questions.length}</span>
+        <span className="text-sm tabular-nums text-muted-foreground" aria-live="polite">{i + 1} of {questions.length}</span>
       </div>
 
       <AnimatePresence mode="wait" custom={dir}>
         <motion.section
-          key={i}
+          key={q.id}
           custom={dir}
           initial={{ opacity: 0, x: dir * 40 }}
           animate={{ opacity: 1, x: 0 }}
@@ -71,8 +85,7 @@ export function Questions() {
           transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
           className="flex flex-1 flex-col gap-4"
         >
-          {q.text.includes('how you eat') && <DietTag diet={diet} className="self-start" />}
-          <h1 className="text-balance font-display text-3xl font-semibold leading-tight">{q.text}</h1>
+          <h1 id="question-heading" ref={headingRef} tabIndex={-1} className="text-balance font-display text-3xl font-semibold leading-tight focus:outline-none">{q.text}</h1>
           <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
             <Info className="size-4" />
             <Tooltip content={q.why}>
@@ -82,17 +95,20 @@ export function Questions() {
           {q.multi && <p className="text-sm font-medium">Select all that apply</p>}
           <div
             role={q.multi ? 'group' : 'radiogroup'}
-            aria-label={q.multi ? 'Select all that apply' : 'Choose one'}
+            aria-labelledby="question-heading"
             className="flex flex-col gap-2.5"
           >
-            {(q.multi ? [...q.options, NONE] : q.options).map((o, k) => {
-              const on = picked.includes(o);
+            {q.options.map((o, k) => {
+              const on = picked.includes(o.id);
               return (
                 <motion.button
-                  key={o}
+                  key={o.id}
+                  ref={el => { optionRefs.current[k] = el; }}
                   role={q.multi ? 'checkbox' : 'radio'}
                   aria-checked={on}
-                  onClick={() => toggle(o)}
+                  tabIndex={q.multi || k === tabbable ? 0 : -1}
+                  onKeyDown={q.multi ? undefined : e => onRadioKey(e, k)}
+                  onClick={() => toggle(o.id)}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.05 * k, duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
@@ -100,7 +116,7 @@ export function Questions() {
                   className={cn(
                     'relative flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 text-left text-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     on ? 'border-primary bg-primary/10 font-medium' : 'border-border bg-card hover:bg-muted',
-                    o === NONE && 'border-dashed',
+                    NONE_IDS.includes(o.id) && 'border-dashed',
                   )}
                 >
                   <span className={cn('grid size-5 shrink-0 place-items-center border transition-colors', q.multi ? 'rounded' : 'rounded-full', on ? 'border-primary bg-primary text-primary-foreground' : 'border-border')}>
@@ -112,7 +128,7 @@ export function Questions() {
                       )}
                     </AnimatePresence>
                   </span>
-                  {o}
+                  {o.label}
                 </motion.button>
               );
             })}
@@ -124,9 +140,6 @@ export function Questions() {
                 Blood in stool needs a medical check. You can continue, but the report cannot assess this and will say so.
               </span>
             </Alert>
-          )}
-          {i === 3 && picked.length > 0 && !flagged && (
-            <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">{adaptiveNote}</p>
           )}
         </motion.section>
       </AnimatePresence>
