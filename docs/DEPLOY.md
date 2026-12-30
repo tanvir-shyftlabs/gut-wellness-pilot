@@ -46,7 +46,7 @@ Names match `.env.example`.
 | `REPORT_MAX_OUTPUT_TOKENS` | Max output tokens per report | No | `.env` locally, `APP_ENV` deployed |
 | `CONSENT_DAILY_CAP` | Daily cap on consent writes | No | `.env` locally, `APP_ENV` deployed |
 | `FEEDBACK_DAILY_CAP` | Daily cap on feedback writes | No | `.env` locally, `APP_ENV` deployed |
-| `EVENTS_DAILY_CAP` | Daily cap on event writes | No | `.env` locally, `APP_ENV` deployed |
+| `EVENTS_DAILY_CAP` | Daily cap on event writes (default 10000) | No | `.env` locally, `APP_ENV` deployed |
 | `IP_HASH_SECRET` | Secret used to hash IPs | Yes | Secret Manager (see below) |
 | `CONSENT_RETENTION_MONTHS` | Months to keep consent records | No | `.env` locally, `APP_ENV` deployed |
 | `PRIVACY_CONTACT_EMAIL` | Contact for privacy requests | No | `.env` locally, `APP_ENV` deployed |
