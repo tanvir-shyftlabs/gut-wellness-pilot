@@ -1,96 +1,170 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Check, FileText, ShieldCheck } from 'lucide-react';
+import { Check, FileText, Loader2, RotateCw, ShieldCheck } from 'lucide-react';
 import { go } from '@/lib/router';
+import { track } from '@/lib/track';
+import { useSession } from '@/lib/session';
+import { getConfig, type PilotConfig } from '@/lib/consent';
+import type * as PdfModule from '@/lib/pdf';
 import { Button } from '@/components/ui/button';
-import { Button as StatefulButton } from '@/components/aceternity/stateful-button';
-import { EncryptedText } from '@/components/aceternity/encrypted-text';
-import { activeDiet, dietPlanFor } from '@/data';
-import { CountUp, DietTag, Page } from './shared';
+import { Alert } from '@/components/ui/misc';
+import { DietTag, Page } from './shared';
 
-const SIZE_KB = 212;
-const DURATION = 2400;
+// AI-Pilot [AAP-841]: real build state; config loads once on mount so build and save make no request
+type Phase = 'loading' | 'ready' | 'error' | 'saving' | 'done';
+const status: Record<Phase, string> = {
+  loading: 'Preparing your PDF…',
+  ready: 'Ready to save. It is built on your device and never uploaded.',
+  error: '',
+  saving: 'Saving…',
+  done: 'Saved to your device',
+};
 
 export function Download() {
   const still = useReducedMotion();
-  const diet = activeDiet();
-  const plan = dietPlanFor(diet);
-  const [phase, setPhase] = useState<'idle' | 'saving' | 'done'>('idle');
+  const { report, diet, consentReceiptId } = useSession();
+  const empty = !report || !diet;
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [config, setConfig] = useState<PilotConfig | null>(null);
+  const [pdf, setPdf] = useState<typeof PdfModule | null>(null);
+  const [sizeKb, setSizeKb] = useState<number | null>(null);
+  const inFlight = useRef(false);
 
-  const save = () =>
-    new Promise<void>(r => {
-      setPhase('saving');
-      setTimeout(() => { setPhase('done'); r(); }, DURATION);
-    });
+  // AI-Pilot [AAP-841]: lazy builder chunk plus config; a retry refetches only what failed
+  const loaded = useRef<{ c?: PilotConfig; m?: typeof PdfModule }>({});
+  const load = useCallback(() => {
+    Promise.all([loaded.current.c ?? getConfig(), loaded.current.m ?? import('@/lib/pdf')]).then(
+      ([c, m]) => { loaded.current = { c, m }; setConfig(c); setPdf(m); setPhase('ready'); },
+      () => setPhase('error'),
+    );
+  }, []);
+
+  useEffect(() => {
+    if (empty) go('welcome');
+    else load();
+  }, [empty, load]);
+  const retry = () => { setPhase('loading'); load(); };
+  if (empty) return null;
+
+  const done = phase === 'done';
+  const receipt = consentReceiptId ?? (config?.synthetic ? 'Synthetic session — no receipt' : '');
+  const summaryId = 'pdf-preview-summary';
+
+  // AI-Pilot [AAP-841]: build locally, save via a temporary link, one build per tap
+  const save = async () => {
+    if (inFlight.current || !pdf || !config) return;
+    inFlight.current = true;
+    setPhase('saving');
+    try {
+      const blob = await pdf.buildPlanBlob({ report, receiptId: consentReceiptId ?? null, synthetic: config.synthetic, privacyEmail: config.privacyContactEmail });
+      const url = URL.createObjectURL(blob);
+      try {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = pdf.pdfFileName();
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } finally {
+        // deferred so Safari has started reading the blob before it goes
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      setSizeKb(Math.max(1, Math.round(blob.size / 1024)));
+      track('pdf_downloaded');
+      setPhase('done');
+    } catch {
+      setPhase('error');
+    } finally {
+      inFlight.current = false;
+    }
+  };
 
   return (
-    <Page className="max-w-xl gap-6 px-6 py-8">
+    <Page className="max-w-xl gap-6 px-6 py-8" busy={phase === 'loading'}>
       <div className="flex items-center gap-4">
         <motion.div
-          animate={phase === 'done' ? { rotate: [0, -6, 0] } : { rotate: 0 }}
-          className={`grid size-16 shrink-0 place-items-center rounded-2xl transition-colors duration-500 ${phase === 'done' ? 'bg-success/15 text-success' : 'bg-primary/10 text-primary'}`}
+          animate={done && !still ? { rotate: [0, -6, 0] } : { rotate: 0 }}
+          className={`grid size-16 shrink-0 place-items-center rounded-2xl transition-colors duration-500 ${done ? 'bg-success/15 text-success' : 'bg-primary/10 text-primary'}`}
         >
-          <AnimatePresence mode="wait">
-            <motion.span key={phase === 'done' ? 'ok' : 'doc'} initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={{ duration: 0.25 }}>
-              {phase === 'done' ? <Check className="size-8" /> : <FileText className="size-8" />}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span key={done ? 'ok' : 'doc'} initial={still ? false : { scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={still ? undefined : { scale: 0.5, opacity: 0 }} transition={{ duration: still ? 0 : 0.25 }}>
+              {done ? <Check className="size-8" aria-hidden /> : <FileText className="size-8" aria-hidden />}
             </motion.span>
           </AnimatePresence>
         </motion.div>
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
           <h1 className="text-balance font-display text-3xl font-semibold">
-            {phase === 'done' ? 'Report saved' : 'Save your report'}
+            {done ? 'Report saved' : 'Save your report'}
           </h1>
-          <p className="text-sm text-muted-foreground">gut-wellness-report.pdf, 4 pages, {SIZE_KB} KB</p>
+          <p className="break-all text-sm text-muted-foreground">
+            {pdf ? pdf.pdfFileName() : 'Your PDF plan'}{sizeKb != null && `, ${sizeKb} KB`}
+          </p>
         </div>
       </div>
 
-      <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4" aria-label="Diet plan in the PDF">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold">Diet plan, page 3</h2>
+      <section tabIndex={0} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Diet plan in the PDF" aria-describedby={summaryId}>
+        <p id={summaryId} className="sr-only">
+          {`Preview of your PDF: ${diet.toLowerCase()} diet plan, ${report.dietPlan.meals.length} meals, with safety notes and the disclaimer.`}
+        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-semibold">Diet plan</h2>
           <DietTag diet={diet} />
         </div>
+        <p className="text-sm text-muted-foreground">{report.dietPlan.label}</p>
         <ul className="flex flex-col gap-2 text-sm">
-          {plan.map(m => (
-            <li key={m.time} className="flex items-start gap-2">
-              <span className="w-16 shrink-0 tabular-nums text-muted-foreground">{m.time}</span>
-              <span className="flex-1">
+          {report.dietPlan.meals.map((m, i) => (
+            <li key={i} className="flex flex-col">
+              <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="font-medium">{m.name}</span>
-                <span className="block text-muted-foreground">{m.items}</span>
+                {m.nonVeg && (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-destructive">
+                    <span aria-hidden className="grid size-3.5 shrink-0 place-items-center rounded-sm border border-destructive"><span className="size-1.5 rounded-full bg-destructive" /></span>
+                    Non-vegetarian
+                  </span>
+                )}
               </span>
+              <span className="text-muted-foreground">{m.items.join(', ')}</span>
             </li>
           ))}
         </ul>
+        <div className="flex flex-col gap-2 border-t border-border pt-3 text-sm text-muted-foreground">
+          {report.redFlags.map(f => <p key={f.id} className="text-destructive">{f.text}</p>)}
+          {report.consultText && <p>{report.consultText}</p>}
+          <p>{report.disclaimer}</p>
+        </div>
       </section>
 
-      <div className="w-full" aria-live="polite">
-        <div className="h-2 overflow-hidden rounded-full bg-muted">
-          <motion.div
-            className="h-full rounded-full bg-primary"
-            initial={false}
-            animate={{ width: phase === 'idle' ? '0%' : '100%' }}
-            transition={{ duration: phase === 'saving' && !still ? DURATION / 1000 : 0.2, ease: 'easeInOut' }}
-          />
-        </div>
-        <div className="mt-2 flex justify-between text-xs text-muted-foreground">
-          <span>{phase === 'idle' ? 'Not saved yet' : phase === 'saving' ? 'Saving' : 'Saved'}</span>
-          <span>{phase === 'idle' ? '0 KB' : phase === 'done' ? `${SIZE_KB} KB` : <CountUp to={SIZE_KB} suffix=" KB" />}</span>
-        </div>
-      </div>
+      <section className="flex w-full flex-col gap-1 rounded-2xl bg-muted p-4 text-sm" aria-labelledby="receipt-heading">
+        <h2 id="receipt-heading" className="font-medium">Your consent receipt</h2>
+        {receipt && <p className="break-all font-mono tabular-nums">{receipt}</p>}
+        {config?.privacyContactEmail && (
+          <p className="text-muted-foreground">Email <span className="break-all font-medium text-foreground">{config.privacyContactEmail}</span> with only this receipt ID to withdraw your consent.</p>
+        )}
+        <p className="text-muted-foreground">Acknowledged within 24 hours, completed within 72 hours.</p>
+      </section>
 
-      <StatefulButton className="h-12 w-full bg-primary text-primary-foreground hover:ring-primary" onClick={save}>
-        Download PDF
-      </StatefulButton>
+      <p className="text-sm text-muted-foreground empty:-mb-6" aria-live="polite">{status[phase]}</p>
+
+      {phase === 'error' && (
+        <Alert title="We couldn't prepare your PDF. Nothing was uploaded. Try again." className="border-destructive/40 bg-destructive/10 text-destructive">
+          <Button variant="outline" className="mt-2 h-12 text-base" onClick={retry}><RotateCw aria-hidden /> Retry</Button>
+        </Alert>
+      )}
+
+      <Button className="h-12 w-full text-base disabled:opacity-70" disabled={phase !== 'ready' && phase !== 'done'} onClick={save}>
+        {phase === 'loading' ? <><Loader2 className="motion-safe:animate-spin" aria-hidden /> Preparing…</> : phase === 'saving' ? 'Saving…' : 'Download PDF'}
+      </Button>
 
       <div className="flex w-full flex-col gap-1 rounded-2xl bg-muted p-4 text-sm">
         <span className="flex items-center gap-2 font-medium">
-          <ShieldCheck className="size-4 text-success" />
-          <EncryptedText text="Your answers are erased" className="font-mono" />
+          <ShieldCheck className="size-4 text-success" aria-hidden />
+          Your answers are erased
         </span>
         <span className="text-muted-foreground">Nothing about your health, BMI or diet plan is kept on our side.</span>
       </div>
 
       <div className="flex w-full flex-col gap-2.5">
-        <Button variant={phase === 'done' ? 'default' : 'outline'} size="lg" className="h-12 w-full text-base" onClick={() => go('feedback')}>Share anonymous feedback</Button>
+        <Button variant={done ? 'default' : 'outline'} size="lg" className="h-12 w-full text-base" onClick={() => go('feedback')}>Share anonymous feedback</Button>
         <Button variant="ghost" className="h-12 w-full text-base" onClick={() => go('welcome')}>Finish and clear session</Button>
       </div>
     </Page>
