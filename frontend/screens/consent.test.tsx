@@ -37,7 +37,7 @@ const tickBoth = () => {
   fireEvent.click(screen.getByLabelText(/I agree to share/));
 };
 
-function Probe() { return <output data-testid="receipt">{useSession().consentReceiptId}</output>; }
+function Probe() { return <span data-testid="receipt">{useSession().consentReceiptId}</span>; }
 const renderScreen = () => render(<SessionProvider><Consent /><Probe /></SessionProvider>);
 
 describe('Consent', () => {
