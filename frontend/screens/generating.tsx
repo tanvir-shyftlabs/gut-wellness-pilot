@@ -133,36 +133,36 @@ export function Generating() {
       {failure ? (
         <ReportAlert failure={failure} retrying={retrying} onRetry={onRetry} />
       ) : (
-      <>
-      {/* AI-Pilot [AAP-836]: current step announced politely; bar fills without easing under reduced motion */}
-      <p role="status" aria-live="polite" className="sr-only">{steps[done]}</p>
-      <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={Math.round((done / steps.length) * 100)} aria-valuemin={0} aria-valuemax={100}>
-        <motion.div className="h-full rounded-full bg-primary" animate={{ width: `${(done / steps.length) * 100}%` }} transition={still ? { duration: 0 } : { duration: 0.8, ease: [0.16, 1, 0.3, 1] }} />
-      </div>
+        <>
+          {/* AI-Pilot [AAP-836]: current step announced politely; bar fills without easing under reduced motion */}
+          <p role="status" aria-live="polite" className="sr-only">{steps[done]}</p>
+          <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={Math.round((done / steps.length) * 100)} aria-valuemin={0} aria-valuemax={100}>
+            <motion.div className="h-full rounded-full bg-primary" animate={{ width: `${(done / steps.length) * 100}%` }} transition={still ? { duration: 0 } : { duration: 0.8, ease: [0.16, 1, 0.3, 1] }} />
+          </div>
 
-      <ol className="flex flex-col gap-3">
-        {steps.map((s, k) => {
-          const complete = k < done;
-          const active = k === done;
-          return (
-            <li key={s} className={cn('flex items-center gap-3 text-base transition-colors', complete ? 'text-foreground' : active ? 'font-medium text-foreground' : 'text-muted-foreground/60')}>
-              <span className={cn('grid size-7 shrink-0 place-items-center rounded-full border transition-colors', complete ? 'border-success bg-success/15 text-success' : active ? 'border-primary' : 'border-border')}>
-                <AnimatePresence mode="wait">
-                  {complete ? (
-                    <motion.span key="c" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 20 }}>
-                      <Check className="size-4" />
-                    </motion.span>
-                  ) : active ? (
-                    <motion.span key="a" initial={{ opacity: 0 }} animate={{ opacity: 1, scale: still ? 1 : [1, 1.5, 1] }} transition={{ duration: 1, repeat: Infinity }} className="size-2.5 rounded-full bg-primary" />
-                  ) : null}
-                </AnimatePresence>
-              </span>
-              {s}
-            </li>
-          );
-        })}
-      </ol>
-      </>
+          <ol className="flex flex-col gap-3">
+            {steps.map((s, k) => {
+              const complete = k < done;
+              const active = k === done;
+              return (
+                <li key={s} className={cn('flex items-center gap-3 text-base transition-colors', complete ? 'text-foreground' : active ? 'font-medium text-foreground' : 'text-muted-foreground/60')}>
+                  <span className={cn('grid size-7 shrink-0 place-items-center rounded-full border transition-colors', complete ? 'border-success bg-success/15 text-success' : active ? 'border-primary' : 'border-border')}>
+                    <AnimatePresence mode="wait">
+                      {complete ? (
+                        <motion.span key="c" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 20 }}>
+                          <Check className="size-4" />
+                        </motion.span>
+                      ) : active ? (
+                        <motion.span key="a" initial={{ opacity: 0 }} animate={{ opacity: 1, scale: still ? 1 : [1, 1.5, 1] }} transition={{ duration: 1, repeat: Infinity }} className="size-2.5 rounded-full bg-primary" />
+                      ) : null}
+                    </AnimatePresence>
+                  </span>
+                  {s}
+                </li>
+              );
+            })}
+          </ol>
+        </>
       )}
     </Page>
   );
