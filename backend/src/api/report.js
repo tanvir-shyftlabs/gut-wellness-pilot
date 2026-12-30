@@ -5,6 +5,11 @@ const { score, questions, dietPreference, dietPreferenceOptions, disclaimer, CON
 const { idToText, buildPrompt } = require('../lib/prompt');
 const vertex = require('../lib/vertex');
 const { outputSchema, checkDiet } = require('../lib/report-guard');
+// AI-Pilot [AAP-834]: kill switch, daily caps and report metrics
+const { isConfigured, notConfigured } = require('../lib/firestore');
+const { incrementDaily } = require('../lib/counters');
+const { reportsEnabled, reserveReportSlot, durationField } = require('../lib/report-limits');
+const { log } = require('../lib/logger');
 
 const MAX_ATTEMPTS = 2;
 const optionId = z.string().max(64);
@@ -26,6 +31,15 @@ function reply(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+// AI-Pilot [AAP-834]: a metric write failure is logged, never turns the reply into a 500
+async function metric(field) {
+  try {
+    await incrementDaily(field);
+  } catch {
+    log({ severity: 'ERROR', route: '/api/report', method: 'POST', errorCode: 'metric_write_failed' });
+  }
+}
+
 // AI-Pilot [AAP-830]: answers must cover exactly the questions shown for this diet branch
 function toEntries(answers, diet) {
   const chosen = { ...answers, [dietPreference.id]: diet };
@@ -45,11 +59,14 @@ function toEntries(answers, diet) {
   return entries;
 }
 
-// AI-Pilot [AAP-830]: POST /api/report; 503 -> 400 -> score -> generate+guard (2 tries) -> 200 | 502
+// AI-Pilot [AAP-830, AAP-834]: POST /api/report; 503 -> 400 -> score -> 429 slot -> generate+guard (2 tries) -> 200 | 502
 async function handleReport(req, res, deps = { generate: vertex.generate }) {
   if (req.method !== 'POST') return reply(res, 405, { error: 'Method not allowed' });
   const config = loadConfig();
   if (!config.REAL_USER_TESTING_ENABLED && !config.SYNTHETIC_MODE) return reply(res, 503, { error: 'pilot_closed' });
+  // caps need Firestore, so fail closed without it; kill switch is read before the body
+  if (!isConfigured()) return notConfigured(res);
+  if (!(await reportsEnabled())) return reply(res, 503, { error: 'reports_disabled' });
 
   let body;
   try {
@@ -72,6 +89,15 @@ async function handleReport(req, res, deps = { generate: vertex.generate }) {
     throw err;
   }
 
+  // AI-Pilot [AAP-834]: reserve the slot before the model call; a failed generation keeps it
+  const slot = await reserveReportSlot(config, parsed.data.sessionId);
+  if (!slot.allowed) {
+    await metric(slot.scope === 'session' ? 'cap_hits_session' : 'cap_hits_global');
+    log({ severity: 'WARNING', route: '/api/report', method: 'POST', status: 429, errorCode: slot.scope === 'session' ? 'cap_session' : 'cap_global' });
+    return reply(res, 429, { error: 'rate_limited', scope: slot.scope });
+  }
+  const t0 = Date.now();
+
   const prompt = buildPrompt({
     ageBand: result.ageBand,
     bmiBand: result.bmiBand,
@@ -90,6 +116,9 @@ async function handleReport(req, res, deps = { generate: vertex.generate }) {
       if (!err || (err.code !== 'generation_failed' && err.code !== 'diet_mismatch')) throw err;
     }
   }
+  // AI-Pilot [AAP-834]: outcome and duration bucket for every attempted report
+  await metric(output ? 'reports_ok' : 'reports_failed');
+  await metric(durationField(Date.now() - t0));
   if (!output) return reply(res, 502, { error: 'generation_failed' });
 
   // field order is the order screens render; scores and red flags come only from score()
