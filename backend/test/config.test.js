@@ -6,6 +6,8 @@ const { loadConfig } = require('../src/lib/config');
 const defaults = {
   REAL_USER_TESTING_ENABLED: false,
   IP_RATE_LIMIT_ENABLED: false,
+  SYNTHETIC_MODE: false,
+  FEEDBACK_DAILY_CAP: 500,
   REPORT_DAILY_CAP: 100,
   REPORT_SESSION_CAP: 5,
   REPORT_IP_PER_MIN: 10,

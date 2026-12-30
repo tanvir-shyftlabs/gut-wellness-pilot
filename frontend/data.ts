@@ -184,12 +184,13 @@ const baseSwaps = [
 export const swapsFor = (d: Diet) =>
   d === 'Vegetarian' ? baseSwaps : [...baseSwaps, { from: 'Fried chicken or fish', to: 'Grilled, baked or a light curry' }];
 
+// AI-Pilot [AAP-826]: mirrors content/feedback-questions.ts (kept in sync by tests/feedback-content-sync.test.ts)
+const rated = (labels: string[]) => labels.map((label, i) => ({ label, rating: i + 1 }));
 export const feedbackQs = [
-  { id: 'sat', q: 'Overall, how satisfied are you?', opts: ['Not at all', 'Somewhat', 'Mostly', 'Very'] },
-  { id: 'ease', q: 'How easy was it to finish the questions?', opts: ['Hard', 'Okay', 'Easy', 'Very easy'] },
-  { id: 'rel', q: 'How relevant were the questions to you?', opts: ['Not relevant', 'Some', 'Most', 'All'] },
-  { id: 'use', q: 'How useful are the recommendations and diet plan?', opts: ['Not useful', 'A little', 'Useful', 'Very useful'] },
-  { id: 'ui3d', q: 'How did the 3D visuals feel?', opts: ['Distracting', 'Neutral', 'Helpful', 'Loved them'] },
+  { id: 'satisfaction', q: 'Overall, how satisfied are you?', opts: rated(['Not at all satisfied', 'A little satisfied', 'Somewhat satisfied', 'Mostly satisfied', 'Very satisfied']) },
+  { id: 'ease', q: 'How easy was it to finish the questions?', opts: rated(['Very hard to finish', 'Hard to finish', 'Okay to finish', 'Easy to finish', 'Very easy to finish']) },
+  { id: 'relevance', q: 'How relevant were the questions to you?', opts: rated(['None were relevant', 'A few were relevant', 'Some were relevant', 'Most were relevant', 'All were relevant']) },
+  { id: 'usefulness', q: 'How useful are the recommendations and diet plan?', opts: rated(['Not useful', 'A little useful', 'Somewhat useful', 'Useful', 'Very useful']) },
 ];
 
 export const metrics = [
