@@ -1,5 +1,6 @@
-// AI-Pilot [AAP-830]: /api/report tests; fake Vertex via VERTEX_FAKE or an injected generator
+// AI-Pilot [AAP-830, AAP-834]: /api/report tests; fake Vertex via VERTEX_FAKE or an injected generator; Firestore cases skip without the emulator
 const test = require('node:test');
+const crypto = require('node:crypto');
 const assert = require('node:assert');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
@@ -9,7 +10,11 @@ const { handleReport } = require('../src/api/report');
 const { FAKE_OUTPUT } = require('../src/lib/vertex');
 
 const entry = path.join(__dirname, '..', 'src', 'index.js');
-const SESSION = '3b241101-e2bb-4255-8caf-4136c566a962';
+const emulator = process.env.FIRESTORE_EMULATOR_HOST;
+const skip = !emulator && 'FIRESTORE_EMULATOR_HOST not set';
+if (emulator) process.env.GCP_PROJECT = 'demo-gut-wellness';
+// fresh per run so rate_limits session docs from earlier runs never apply
+const SESSION = crypto.randomUUID();
 const vegAnswers = {
   'largest-meal': 'largest-meal-lunch',
   'water-intake': 'water-1-2l',
@@ -34,7 +39,7 @@ function freePort() {
 async function start(env) {
   const port = await freePort();
   const base = { ...process.env, PORT: String(port) };
-  for (const k of ['REAL_USER_TESTING_ENABLED', 'SYNTHETIC_MODE', 'VERTEX_FAKE', 'K_SERVICE', 'APP_MODE']) delete base[k];
+  for (const k of ['REAL_USER_TESTING_ENABLED', 'SYNTHETIC_MODE', 'VERTEX_FAKE', 'K_SERVICE', 'APP_MODE', 'GCP_PROJECT', 'FIRESTORE_EMULATOR_HOST']) delete base[k];
   const child = spawn(process.execPath, [entry], { env: { ...base, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
   child.stdout.on('data', (d) => (output += d));
@@ -53,7 +58,8 @@ async function start(env) {
 
 const post = (url, body) =>
   fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
-const fake = { VERTEX_FAKE: 'true', SYNTHETIC_MODE: 'true' };
+const firestoreEnv = emulator ? { GCP_PROJECT: 'demo-gut-wellness', FIRESTORE_EMULATOR_HOST: emulator } : {};
+const fake = { VERTEX_FAKE: 'true', SYNTHETIC_MODE: 'true', ...firestoreEnv };
 
 test('503 pilot_closed when neither flag is set', async () => {
   const s = await start({ VERTEX_FAKE: 'true' });
@@ -66,7 +72,7 @@ test('503 pilot_closed when neither flag is set', async () => {
   }
 });
 
-test('400 invalid_input for bad bodies, 413 over 8 KB', async () => {
+test('400 invalid_input for bad bodies, 413 over 8 KB; no slot consumed', { skip }, async () => {
   const s = await start(fake);
   try {
     const noBranch = { ...vegAnswers };
@@ -96,12 +102,13 @@ test('400 invalid_input for bad bodies, 413 over 8 KB', async () => {
     }
     const big = await post(s.url, valid({ pad: 'x'.repeat(9000) }));
     assert.strictEqual(big.status, 413);
+    assert.strictEqual((await sessionDoc(SESSION).get()).exists, false);
   } finally {
     s.child.kill();
   }
 });
 
-test('happy path returns the contract; consultText only with a red flag; no body in logs', async () => {
+test('happy path returns the contract; consultText only with a red flag; no body in logs', { skip }, async () => {
   const s = await start(fake);
   try {
     const res = await post(s.url, valid());
@@ -142,6 +149,24 @@ test('startup refuses VERTEX_FAKE on Cloud Run without synthetic mode', async ()
   assert.match(out, /vertex_fake_in_prod/);
 });
 
+// AI-Pilot [AAP-834]: Firestore helpers for cap and metric assertions (emulator only)
+const db = () => require('../src/lib/firestore').getFirestore();
+const today = () => require('../src/lib/day').dayKey();
+const sessionDoc = (id) => db().collection('rate_limits').doc(`session-${id}-${today()}`);
+const metrics = async () => (await db().collection('daily_metrics').doc(today()).get()).data() || {};
+const delta = (before, after, field) => (after[field] || 0) - (before[field] || 0);
+const DUR = ['dur_lt5s', 'dur_5_10s', 'dur_10_20s', 'dur_20_40s', 'dur_gt40s'];
+
+test.beforeEach(async () => {
+  if (!emulator) return;
+  // only this file writes the report caps and config/app, and its tests run one at a time;
+  // the shared SESSION is reset too, or its REPORT_SESSION_CAP runs out across tests
+  await db().collection('rate_limits').doc(`global-${today()}`).delete();
+  await sessionDoc(SESSION).delete();
+  await db().collection('config').doc('app').delete();
+  for (const k of ['REPORT_DAILY_CAP', 'REPORT_SESSION_CAP']) delete process.env[k];
+});
+
 async function inProcess(generate) {
   process.env.SYNTHETIC_MODE = 'true';
   const server = http.createServer((req, res) => handleReport(req, res, { generate }));
@@ -149,7 +174,7 @@ async function inProcess(generate) {
   return { server, url: `http://127.0.0.1:${server.address().port}/api/report` };
 }
 
-test('vegetarian chicken curry twice: exactly one retry, then 502', async () => {
+test('vegetarian chicken curry twice: exactly one retry, then 502', { skip }, async () => {
   let calls = 0;
   const chicken = { ...FAKE_OUTPUT, dietPlan: { label: 'Plan', meals: [{ name: 'Dinner', items: ['Chicken curry'], nonVeg: false }] } };
   const s = await inProcess(async () => {
@@ -166,7 +191,7 @@ test('vegetarian chicken curry twice: exactly one retry, then 502', async () => 
   }
 });
 
-test('bad first attempt then good second gives 200', async () => {
+test('bad first attempt then good second gives 200', { skip }, async () => {
   let calls = 0;
   const s = await inProcess(async () => (++calls === 1 ? { concerns: 'not a list' } : FAKE_OUTPUT));
   try {
@@ -178,7 +203,7 @@ test('bad first attempt then good second gives 200', async () => {
   }
 });
 
-test('non-vegetarian meals get nonVeg from keywords, not the model flag', async () => {
+test('non-vegetarian meals get nonVeg from keywords, not the model flag', { skip }, async () => {
   const out = { ...FAKE_OUTPUT, dietPlan: { label: 'Plan', meals: [{ name: 'Lunch', items: ['Grilled fish'], nonVeg: false }, { name: 'Dinner', items: ['Dal'], nonVeg: true }] } };
   const s = await inProcess(async () => out);
   const answers = { ...vegAnswers, 'nonveg-cooking-method': 'cooking-grilled-baked' };
@@ -192,7 +217,7 @@ test('non-vegetarian meals get nonVeg from keywords, not the model flag', async 
   }
 });
 
-test('prompt sent to the generator has no sessionId, exact age, exact BMI or gender', async () => {
+test('prompt sent to the generator has no sessionId, exact age, exact BMI or gender', { skip }, async () => {
   let prompt;
   const s = await inProcess(async (p) => {
     prompt = p;
@@ -205,4 +230,170 @@ test('prompt sent to the generator has no sessionId, exact age, exact BMI or gen
   } finally {
     s.server.close();
   }
+});
+
+test('503 not_configured without Firestore', async () => {
+  const s = await start({ VERTEX_FAKE: 'true', SYNTHETIC_MODE: 'true' });
+  try {
+    const res = await post(s.url, valid());
+    assert.strictEqual(res.status, 503);
+    assert.deepStrictEqual(await res.json(), { error: 'not_configured' });
+  } finally {
+    s.child.kill();
+  }
+});
+
+// AI-Pilot [AAP-834]: capture logger lines written by the in-process handler
+async function captureLogs(fn) {
+  const lines = [];
+  const write = process.stdout.write;
+  process.stdout.write = (chunk, ...rest) => {
+    lines.push(String(chunk));
+    return write.call(process.stdout, chunk, ...rest);
+  };
+  try {
+    await fn();
+  } finally {
+    process.stdout.write = write;
+  }
+  return lines.join('');
+}
+
+function counting() {
+  const gen = async () => {
+    gen.calls++;
+    return FAKE_OUTPUT;
+  };
+  gen.calls = 0;
+  return gen;
+}
+
+test('reportsEnabled: missing doc and true enable, false disables', { skip }, async () => {
+  const { reportsEnabled } = require('../src/lib/report-limits');
+  const ref = db().collection('config').doc('app');
+  assert.strictEqual(await reportsEnabled(), true);
+  await ref.set({ reportsEnabled: true });
+  assert.strictEqual(await reportsEnabled(), true);
+  await ref.set({ reportsEnabled: 'false' });
+  assert.strictEqual(await reportsEnabled(), true);
+  await ref.set({ reportsEnabled: false });
+  assert.strictEqual(await reportsEnabled(), false);
+});
+
+test('kill switch: 503 reports_disabled, no counter write, no model call', { skip }, async () => {
+  await db().collection('config').doc('app').set({ reportsEnabled: false });
+  const gen = counting();
+  const s = await inProcess(gen);
+  const session = crypto.randomUUID();
+  try {
+    const before = await metrics();
+    const res = await post(s.url, valid({ sessionId: session }));
+    assert.strictEqual(res.status, 503);
+    assert.deepStrictEqual(await res.json(), { error: 'reports_disabled' });
+    assert.strictEqual(gen.calls, 0);
+    assert.strictEqual((await sessionDoc(session).get()).exists, false);
+    assert.strictEqual((await db().collection('rate_limits').doc(`global-${today()}`).get()).exists, false);
+    const after = await metrics();
+    for (const f of ['reports_ok', 'reports_failed', 'cap_hits_session', ...DUR]) assert.strictEqual(delta(before, after, f), 0, f);
+  } finally {
+    s.server.close();
+  }
+});
+
+test('global cap: third report gets 429 scope global, model not called, metric and log recorded', { skip }, async () => {
+  process.env.REPORT_DAILY_CAP = '2';
+  const gen = counting();
+  const s = await inProcess(gen);
+  try {
+    const before = await metrics();
+    let res;
+    const logs = await captureLogs(async () => {
+      assert.strictEqual((await post(s.url, valid({ sessionId: crypto.randomUUID() }))).status, 200);
+      assert.strictEqual((await post(s.url, valid({ sessionId: crypto.randomUUID() }))).status, 200);
+      res = await post(s.url, valid({ sessionId: crypto.randomUUID() }));
+    });
+    assert.strictEqual(res.status, 429);
+    assert.deepStrictEqual(await res.json(), { error: 'rate_limited', scope: 'global' });
+    assert.strictEqual(gen.calls, 2);
+    assert.match(logs, /"errorCode":"cap_global"/);
+    // feedback tests may bump cap_hits_global in parallel, so at least one
+    assert.ok(delta(before, await metrics(), 'cap_hits_global') >= 1);
+  } finally {
+    s.server.close();
+  }
+});
+
+test('session cap: third report from one session gets 429 scope session; another session still succeeds', { skip }, async () => {
+  process.env.REPORT_SESSION_CAP = '2';
+  const gen = counting();
+  const s = await inProcess(gen);
+  const session = crypto.randomUUID();
+  try {
+    const before = await metrics();
+    let res;
+    const logs = await captureLogs(async () => {
+      assert.strictEqual((await post(s.url, valid({ sessionId: session }))).status, 200);
+      assert.strictEqual((await post(s.url, valid({ sessionId: session }))).status, 200);
+      res = await post(s.url, valid({ sessionId: session }));
+    });
+    assert.strictEqual(res.status, 429);
+    assert.deepStrictEqual(await res.json(), { error: 'rate_limited', scope: 'session' });
+    assert.strictEqual(gen.calls, 2);
+    assert.match(logs, /"errorCode":"cap_session"/);
+    assert.ok(!logs.includes(session));
+    assert.strictEqual(delta(before, await metrics(), 'cap_hits_session'), 1);
+    assert.strictEqual((await post(s.url, valid({ sessionId: crypto.randomUUID() }))).status, 200);
+  } finally {
+    s.server.close();
+  }
+});
+
+test('30 concurrent requests with cap 10 reach the model exactly 10 times', { skip }, async () => {
+  process.env.REPORT_DAILY_CAP = '10';
+  const gen = counting();
+  const s = await inProcess(gen);
+  try {
+    const results = await Promise.all(Array.from({ length: 30 }, () => post(s.url, valid({ sessionId: crypto.randomUUID() }))));
+    const statuses = results.map((r) => r.status);
+    assert.strictEqual(statuses.filter((c) => c === 200).length, 10);
+    assert.strictEqual(statuses.filter((c) => c === 429).length, 20);
+    assert.strictEqual(gen.calls, 10);
+  } finally {
+    s.server.close();
+  }
+});
+
+test('success counts reports_ok and exactly one duration bucket', { skip }, async () => {
+  const s = await inProcess(counting());
+  try {
+    const before = await metrics();
+    assert.strictEqual((await post(s.url, valid({ sessionId: crypto.randomUUID() }))).status, 200);
+    const after = await metrics();
+    assert.strictEqual(delta(before, after, 'reports_ok'), 1);
+    assert.strictEqual(delta(before, after, 'reports_failed'), 0);
+    assert.strictEqual(DUR.reduce((n, f) => n + delta(before, after, f), 0), 1);
+  } finally {
+    s.server.close();
+  }
+});
+
+test('failed generation: 502, reports_failed +1, slot stays consumed', { skip }, async () => {
+  const s = await inProcess(async () => ({ concerns: 'not a list' }));
+  const session = crypto.randomUUID();
+  try {
+    const before = await metrics();
+    assert.strictEqual((await post(s.url, valid({ sessionId: session }))).status, 502);
+    const after = await metrics();
+    assert.strictEqual(delta(before, after, 'reports_failed'), 1);
+    assert.strictEqual(delta(before, after, 'reports_ok'), 0);
+    assert.strictEqual(DUR.reduce((n, f) => n + delta(before, after, f), 0), 1);
+    assert.strictEqual((await sessionDoc(session).get()).get('count'), 1);
+    assert.strictEqual((await db().collection('rate_limits').doc(`global-${today()}`).get()).get('count'), 1);
+  } finally {
+    s.server.close();
+  }
+});
+
+test.after(async () => {
+  if (emulator) await db().terminate();
 });
