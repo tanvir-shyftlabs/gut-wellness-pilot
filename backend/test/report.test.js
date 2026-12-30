@@ -1,4 +1,4 @@
-// AI-Pilot [AAP-830, AAP-834]: /api/report tests; fake Vertex via VERTEX_FAKE or an injected generator; Firestore cases skip without the emulator
+// AI-Pilot [AAP-830, AAP-834, AAP-849]: /api/report tests; fake Gemini via AI_FAKE or an injected generator; Firestore cases skip without the emulator
 const test = require('node:test');
 const crypto = require('node:crypto');
 const assert = require('node:assert');
@@ -7,7 +7,8 @@ const { spawn } = require('node:child_process');
 const net = require('node:net');
 const path = require('node:path');
 const { handleReport } = require('../src/api/report');
-const { FAKE_OUTPUT } = require('../src/lib/vertex');
+const gemini = require('../src/lib/gemini');
+const { FAKE_OUTPUT } = gemini;
 
 const entry = path.join(__dirname, '..', 'src', 'index.js');
 const emulator = process.env.FIRESTORE_EMULATOR_HOST;
@@ -39,7 +40,7 @@ function freePort() {
 async function start(env) {
   const port = await freePort();
   const base = { ...process.env, PORT: String(port) };
-  for (const k of ['REAL_USER_TESTING_ENABLED', 'SYNTHETIC_MODE', 'VERTEX_FAKE', 'K_SERVICE', 'APP_MODE', 'GCP_PROJECT', 'FIRESTORE_EMULATOR_HOST']) delete base[k];
+  for (const k of ['REAL_USER_TESTING_ENABLED', 'SYNTHETIC_MODE', 'AI_FAKE', 'GEMINI_API_KEY', 'GEMINI_MODELS', 'K_SERVICE', 'APP_MODE', 'GCP_PROJECT', 'FIRESTORE_EMULATOR_HOST']) delete base[k];
   const child = spawn(process.execPath, [entry], { env: { ...base, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
   child.stdout.on('data', (d) => (output += d));
@@ -59,10 +60,10 @@ async function start(env) {
 const post = (url, body) =>
   fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
 const firestoreEnv = emulator ? { GCP_PROJECT: 'demo-gut-wellness', FIRESTORE_EMULATOR_HOST: emulator } : {};
-const fake = { VERTEX_FAKE: 'true', SYNTHETIC_MODE: 'true', ...firestoreEnv };
+const fake = { AI_FAKE: 'true', SYNTHETIC_MODE: 'true', ...firestoreEnv };
 
 test('503 pilot_closed when neither flag is set', async () => {
-  const s = await start({ VERTEX_FAKE: 'true' });
+  const s = await start({ AI_FAKE: 'true' });
   try {
     const res = await post(s.url, valid());
     assert.strictEqual(res.status, 503);
@@ -141,7 +142,7 @@ test('happy path returns the contract; consultText only with a red flag; no body
 // AI-Pilot [AAP-837]: 3rd request over REPORT_IP_PER_MIN=2 gets 429 scope ip; no raw IP in output
 test('per-IP limit returns 429 scope ip and counts cap_hits_ip', { skip }, async () => {
   const ip = `198.51.100.${crypto.randomInt(256)}`;
-  const s = await start({ ...firestoreEnv, REAL_USER_TESTING_ENABLED: 'true', VERTEX_FAKE: 'true', IP_RATE_LIMIT_ENABLED: 'true', IP_HASH_SECRET: crypto.randomUUID(), REPORT_IP_PER_MIN: '2' });
+  const s = await start({ ...firestoreEnv, REAL_USER_TESTING_ENABLED: 'true', AI_FAKE: 'true', IP_RATE_LIMIT_ENABLED: 'true', IP_HASH_SECRET: crypto.randomUUID(), REPORT_IP_PER_MIN: '2' });
   try {
     const send = () =>
       fetch(s.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify(valid({ sessionId: crypto.randomUUID() })) });
@@ -159,15 +160,15 @@ test('per-IP limit returns 429 scope ip and counts cap_hits_ip', { skip }, async
   }
 });
 
-test('startup refuses VERTEX_FAKE on Cloud Run without synthetic mode', async () => {
-  const base = { ...process.env, VERTEX_FAKE: 'true', K_SERVICE: 'gut-wellness' };
+test('startup refuses AI_FAKE on Cloud Run without synthetic mode', async () => {
+  const base = { ...process.env, AI_FAKE: 'true', K_SERVICE: 'gut-wellness' };
   delete base.SYNTHETIC_MODE;
   const child = spawn(process.execPath, [entry], { env: { ...base, PORT: String(await freePort()) }, stdio: ['ignore', 'pipe', 'ignore'] });
   let out = '';
   child.stdout.on('data', (d) => (out += d));
   const code = await new Promise((r) => child.on('exit', r));
   assert.notStrictEqual(code, 0);
-  assert.match(out, /vertex_fake_in_prod/);
+  assert.match(out, /ai_fake_in_prod/);
 });
 
 // AI-Pilot [AAP-834]: Firestore helpers for cap and metric assertions (emulator only)
@@ -188,8 +189,11 @@ test.beforeEach(async () => {
   for (const k of ['REPORT_DAILY_CAP', 'REPORT_SESSION_CAP']) delete process.env[k];
 });
 
-async function inProcess(generate) {
+// AI-Pilot [AAP-849]: sentinel key and two models so the injected generator is reachable
+const KEY = 'AIzaSy-SENTINEL-test-key-0000';
+async function inProcess(generate, env = {}) {
   process.env.SYNTHETIC_MODE = 'true';
+  Object.assign(process.env, { GEMINI_API_KEY: KEY, GEMINI_MODELS: 'model-a,model-b' }, env);
   const server = http.createServer((req, res) => handleReport(req, res, { generate }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   return { server, url: `http://127.0.0.1:${server.address().port}/api/report` };
@@ -254,7 +258,7 @@ test('prompt sent to the generator has no sessionId, exact age, exact BMI or gen
 });
 
 test('503 not_configured without Firestore', async () => {
-  const s = await start({ VERTEX_FAKE: 'true', SYNTHETIC_MODE: 'true' });
+  const s = await start({ AI_FAKE: 'true', SYNTHETIC_MODE: 'true' });
   try {
     const res = await post(s.url, valid());
     assert.strictEqual(res.status, 503);
@@ -410,6 +414,129 @@ test('failed generation: 502, reports_failed +1, slot stays consumed', { skip },
     assert.strictEqual(DUR.reduce((n, f) => n + delta(before, after, f), 0), 1);
     assert.strictEqual((await sessionDoc(session).get()).get('count'), 1);
     assert.strictEqual((await db().collection('rate_limits').doc(`global-${today()}`).get()).get('count'), 1);
+  } finally {
+    s.server.close();
+  }
+});
+
+// AI-Pilot [AAP-849]: guards, 2-call cap, model fallback and key redaction
+test.beforeEach(() => {
+  for (const k of ['REAL_USER_TESTING_ENABLED', 'AI_FAKE', 'GEMINI_API_KEY', 'GEMINI_MODELS']) delete process.env[k];
+});
+
+for (const [name, env] of [
+  ['no key', { GEMINI_API_KEY: '' }],
+  ['no models', { GEMINI_MODELS: ' , ' }],
+]) {
+  test(`${name}: 503 not_configured, generator never called`, async () => {
+    const gen = counting();
+    const s = await inProcess(gen, env);
+    try {
+      const res = await post(s.url, valid());
+      assert.strictEqual(res.status, 503);
+      assert.deepStrictEqual(await res.json(), { error: 'not_configured' });
+      assert.strictEqual(gen.calls, 0);
+    } finally {
+      s.server.close();
+    }
+  });
+}
+
+test('no key: not_configured writes no slot, IP counter or metric', { skip }, async () => {
+  const gen = counting();
+  const s = await inProcess(gen, { GEMINI_API_KEY: '', IP_RATE_LIMIT_ENABLED: 'true', IP_HASH_SECRET: crypto.randomUUID() });
+  const session = crypto.randomUUID();
+  try {
+    const before = await metrics();
+    const res = await post(s.url, valid({ sessionId: session }));
+    assert.deepStrictEqual(await res.json(), { error: 'not_configured' });
+    assert.strictEqual((await sessionDoc(session).get()).exists, false);
+    assert.strictEqual((await db().collection('rate_limits').doc(`global-${today()}`).get()).exists, false);
+    const after = await metrics();
+    for (const f of ['reports_ok', 'reports_failed', 'cap_hits_ip', ...DUR]) assert.strictEqual(delta(before, after, f), 0, f);
+  } finally {
+    delete process.env.IP_RATE_LIMIT_ENABLED;
+    delete process.env.IP_HASH_SECRET;
+    s.server.close();
+  }
+});
+
+test('REAL_USER_TESTING_ENABLED without AI_FAKE: 503 ai_blocked_real_users, generator never called', async () => {
+  const gen = counting();
+  const s = await inProcess(gen, { REAL_USER_TESTING_ENABLED: 'true' });
+  try {
+    let res;
+    const logs = await captureLogs(async () => {
+      res = await post(s.url, valid());
+    });
+    assert.strictEqual(res.status, 503);
+    assert.deepStrictEqual(await res.json(), { error: 'ai_blocked_real_users' });
+    assert.strictEqual(gen.calls, 0);
+    assert.match(logs, /"errorCode":"ai_blocked_real_users"/);
+  } finally {
+    s.server.close();
+  }
+});
+
+test('/api/health is 200 with no Gemini key or models', async () => {
+  const s = await start({});
+  try {
+    assert.strictEqual((await fetch(s.url.replace('/report', '/health'))).status, 200);
+  } finally {
+    s.child.kill();
+  }
+});
+
+// real gemini.generate over a stub client whose errors echo the key and the prompt
+function leakyClient(statuses) {
+  const models = [];
+  const client = {
+    models: {
+      generateContent: async ({ model, contents }) => {
+        models.push(model);
+        throw Object.assign(new Error(`key=${KEY} prompt=${contents}`), { status: statuses[models.length - 1] });
+      },
+    },
+  };
+  return { models, generate: (p, c, o) => gemini.generate(p, c, o, { client }) };
+}
+
+test('503 then failure: 2 calls, second on the next model, 502 with no key, prompt or answers leaked', { skip }, async () => {
+  const leaky = leakyClient([503, 500]);
+  const s = await inProcess(leaky.generate);
+  try {
+    let res;
+    let text;
+    const logs = await captureLogs(async () => {
+      res = await post(s.url, valid());
+      text = await res.text();
+    });
+    assert.strictEqual(res.status, 502);
+    assert.deepStrictEqual(JSON.parse(text), { error: 'generation_failed' });
+    assert.deepStrictEqual(leaky.models, ['model-a', 'model-b']);
+    assert.match(logs, /"status":503,"errorCode":"generation_failed","model":"model-a","reason":"busy"/);
+    for (const banned of [KEY, 'Age band', 'Dal', 'veg-protein-dal', 'prompt=']) {
+      assert.ok(!logs.includes(banned), banned);
+      assert.ok(!text.includes(banned), banned);
+    }
+  } finally {
+    s.server.close();
+  }
+});
+
+test('diet mismatch retries the same model and logs diet mismatch', { skip }, async () => {
+  const models = [];
+  const chicken = JSON.stringify({ ...FAKE_OUTPUT, dietPlan: { label: 'Plan', meals: [{ name: 'Dinner', items: ['Chicken curry'], nonVeg: false }] } });
+  const client = { models: { generateContent: async ({ model }) => (models.push(model), { text: chicken, candidates: [{ finishReason: 'STOP' }] }) } };
+  const s = await inProcess((p, c, o) => gemini.generate(p, c, o, { client }));
+  try {
+    let res;
+    const logs = await captureLogs(async () => {
+      res = await post(s.url, valid());
+    });
+    assert.strictEqual(res.status, 502);
+    assert.deepStrictEqual(models, ['model-a', 'model-a']);
+    assert.match(logs, /"errorCode":"diet_mismatch","model":"model-a","reason":"diet mismatch"/);
   } finally {
     s.server.close();
   }
