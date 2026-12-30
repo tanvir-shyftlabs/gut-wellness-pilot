@@ -1,5 +1,5 @@
-// AI-Pilot [AAP-819]: only these keys ever reach the logs
-const ALLOWED = ['severity', 'route', 'method', 'status', 'durationMs', 'errorCode', 'operator', 'receiptId', 'outcome'];
+// AI-Pilot [AAP-819, AAP-849]: only these keys ever reach the logs
+const ALLOWED = ['severity', 'route', 'method', 'status', 'durationMs', 'errorCode', 'operator', 'receiptId', 'outcome', 'model', 'reason'];
 
 // AI-Pilot [AAP-819]: one JSON line to stdout, picking allowlisted keys only
 function log(fields = {}) {

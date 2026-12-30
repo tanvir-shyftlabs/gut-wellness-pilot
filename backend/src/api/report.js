@@ -3,7 +3,8 @@ const { loadConfig } = require('../lib/config');
 const { readJson } = require('../lib/body');
 const { score, questions, dietPreference, dietPreferenceOptions, disclaimer, CONTENT_VERSION } = require('../../dist/core.cjs');
 const { idToText, buildPrompt } = require('../lib/prompt');
-const vertex = require('../lib/vertex');
+// AI-Pilot [AAP-849]: Gemini report generation
+const gemini = require('../lib/gemini');
 const { outputSchema, checkDiet } = require('../lib/report-guard');
 // AI-Pilot [AAP-834]: kill switch, daily caps and report metrics
 const { isConfigured, notConfigured } = require('../lib/firestore');
@@ -61,11 +62,17 @@ function toEntries(answers, diet) {
   return entries;
 }
 
-// AI-Pilot [AAP-830, AAP-834, AAP-837]: POST /api/report; 503 -> 429 ip (flag-gated) -> 400 -> score -> 429 slot -> generate+guard (2 tries) -> 200 | 502
-async function handleReport(req, res, deps = { generate: vertex.generate }) {
+// AI-Pilot [AAP-830, AAP-834, AAP-837, AAP-849]: POST /api/report; 503 -> 429 ip (flag-gated) -> 400 -> score -> 429 slot -> Gemini generate+guard (2 calls max) -> 200 | 502
+async function handleReport(req, res, deps = { generate: gemini.generate }) {
   if (req.method !== 'POST') return reply(res, 405, { error: 'Method not allowed' });
   const config = loadConfig();
   if (!config.REAL_USER_TESTING_ENABLED && !config.SYNTHETIC_MODE) return reply(res, 503, { error: 'pilot_closed' });
+  // AI-Pilot [AAP-849]: real health answers never go to Gemini; a missing key or model fails before any slot
+  if (!config.AI_FAKE && config.REAL_USER_TESTING_ENABLED) {
+    log({ severity: 'WARNING', route: '/api/report', method: 'POST', status: 503, errorCode: 'ai_blocked_real_users' });
+    return reply(res, 503, { error: 'ai_blocked_real_users' });
+  }
+  if (!gemini.isAiConfigured(config)) return reply(res, 503, { error: 'not_configured' });
   // caps need Firestore, so fail closed without it; kill switch is read before the body
   if (!isConfigured()) return notConfigured(res);
   if (!(await reportsEnabled())) return reply(res, 503, { error: 'reports_disabled' });
@@ -115,14 +122,23 @@ async function handleReport(req, res, deps = { generate: vertex.generate }) {
     scores: result.scores,
     redFlags: result.redFlags,
   });
+  // AI-Pilot [AAP-849]: at most MAX_ATTEMPTS calls; prev picks the fallback model; logs carry only model, status, reason
   let output;
+  let prev;
   for (let attempt = 0; attempt < MAX_ATTEMPTS && !output; attempt++) {
+    const model = gemini.pickModel(config, prev);
     try {
-      const checked = outputSchema.safeParse(await deps.generate(prompt, config));
+      const checked = outputSchema.safeParse(await deps.generate(prompt, config, { attempt, prev }));
       if (checked.success) output = checkDiet(checked.data, diet);
+      else prev = { model, reason: 'bad format' };
     } catch (err) {
       // expected generation or diet failures retry, then 502 below; anything else is a bug
       if (!err || (err.code !== 'generation_failed' && err.code !== 'diet_mismatch')) throw err;
+      prev = err.code === 'diet_mismatch' ? { model, reason: 'diet mismatch' } : { model: err.model ?? model, status: err.status, reason: err.reason };
+    }
+    if (!output) {
+      const errorCode = prev.reason === 'diet mismatch' ? 'diet_mismatch' : 'generation_failed';
+      log({ severity: 'WARNING', route: '/api/report', method: 'POST', errorCode, model: prev.model, status: prev.status, reason: prev.reason });
     }
   }
   // AI-Pilot [AAP-834]: outcome and duration bucket for every attempted report

@@ -27,10 +27,10 @@ const schema = z.object({
   REDIS_URL: z.string().optional(),
   GCP_PROJECT: z.string().optional(),
   FIRESTORE_EMULATOR_HOST: z.string().optional(),
-  // AI-Pilot [AAP-830]: Vertex AI report generation; K_SERVICE is set by Cloud Run
-  VERTEX_FAKE: flag,
-  VERTEX_LOCATION: z.string().default('asia-south1'),
-  VERTEX_MODEL: z.string().default('gemini-2.5-flash'),
+  // AI-Pilot [AAP-830, AAP-849]: Gemini report generation; GEMINI_API_KEY is a secret, never logged or returned; K_SERVICE is set by Cloud Run
+  AI_FAKE: flag,
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODELS: z.string().optional(),
   REPORT_MAX_OUTPUT_TOKENS: positiveInt(2048),
   K_SERVICE: z.string().optional(),
 });
