@@ -3,8 +3,7 @@
 FROM node:22-alpine AS fe
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
-# Scaffold repos have no package-lock.json yet — npm ci hard-fails without one.
-RUN npm ci || npm install
+RUN npm ci
 COPY frontend/ .
 RUN npm run build
 
@@ -12,7 +11,7 @@ RUN npm run build
 FROM node:22-alpine
 WORKDIR /app
 COPY backend/package*.json ./
-RUN npm ci --omit=dev || npm install --omit=dev
+RUN npm ci --omit=dev
 COPY backend/ .
 # Backend must serve ./public statically with an SPA fallback; API routes live under /api
 COPY --from=fe /app/frontend/dist ./public
