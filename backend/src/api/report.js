@@ -10,6 +10,8 @@ const { isConfigured, notConfigured } = require('../lib/firestore');
 const { incrementDaily } = require('../lib/counters');
 const { reportsEnabled, reserveReportSlot, durationField } = require('../lib/report-limits');
 const { log } = require('../lib/logger');
+// AI-Pilot [AAP-837]: optional per-IP limit
+const { reserveIpSlot } = require('../lib/ip-limit');
 
 const MAX_ATTEMPTS = 2;
 const optionId = z.string().max(64);
@@ -59,7 +61,7 @@ function toEntries(answers, diet) {
   return entries;
 }
 
-// AI-Pilot [AAP-830, AAP-834]: POST /api/report; 503 -> 400 -> score -> 429 slot -> generate+guard (2 tries) -> 200 | 502
+// AI-Pilot [AAP-830, AAP-834, AAP-837]: POST /api/report; 503 -> 429 ip (flag-gated) -> 400 -> score -> 429 slot -> generate+guard (2 tries) -> 200 | 502
 async function handleReport(req, res, deps = { generate: vertex.generate }) {
   if (req.method !== 'POST') return reply(res, 405, { error: 'Method not allowed' });
   const config = loadConfig();
@@ -67,6 +69,13 @@ async function handleReport(req, res, deps = { generate: vertex.generate }) {
   // caps need Firestore, so fail closed without it; kill switch is read before the body
   if (!isConfigured()) return notConfigured(res);
   if (!(await reportsEnabled())) return reply(res, 503, { error: 'reports_disabled' });
+
+  // AI-Pilot [AAP-837]: per-IP bound before the body is read or any slot is used
+  if (!(await reserveIpSlot(req, config)).allowed) {
+    await metric('cap_hits_ip');
+    log({ severity: 'WARNING', route: '/api/report', method: 'POST', status: 429, errorCode: 'cap_ip' });
+    return reply(res, 429, { error: 'rate_limited', scope: 'ip' });
+  }
 
   let body;
   try {

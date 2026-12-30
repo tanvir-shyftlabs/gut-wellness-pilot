@@ -138,6 +138,27 @@ test('happy path returns the contract; consultText only with a red flag; no body
   }
 });
 
+// AI-Pilot [AAP-837]: 3rd request over REPORT_IP_PER_MIN=2 gets 429 scope ip; no raw IP in output
+test('per-IP limit returns 429 scope ip and counts cap_hits_ip', { skip }, async () => {
+  const ip = `198.51.100.${crypto.randomInt(256)}`;
+  const s = await start({ ...firestoreEnv, REAL_USER_TESTING_ENABLED: 'true', VERTEX_FAKE: 'true', IP_RATE_LIMIT_ENABLED: 'true', IP_HASH_SECRET: crypto.randomUUID(), REPORT_IP_PER_MIN: '2' });
+  try {
+    const send = () =>
+      fetch(s.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify(valid({ sessionId: crypto.randomUUID() })) });
+    const before = await metrics();
+    assert.strictEqual((await send()).status, 200);
+    assert.strictEqual((await send()).status, 200);
+    const res = await send();
+    assert.strictEqual(res.status, 429);
+    assert.deepStrictEqual(await res.json(), { error: 'rate_limited', scope: 'ip' });
+    assert.strictEqual(delta(before, await metrics(), 'cap_hits_ip'), 1);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.ok(!s.output().includes(ip));
+  } finally {
+    s.child.kill();
+  }
+});
+
 test('startup refuses VERTEX_FAKE on Cloud Run without synthetic mode', async () => {
   const base = { ...process.env, VERTEX_FAKE: 'true', K_SERVICE: 'gut-wellness' };
   delete base.SYNTHETIC_MODE;
