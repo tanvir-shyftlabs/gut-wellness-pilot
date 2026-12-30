@@ -64,6 +64,17 @@ describe('withdraw-consent', () => {
     assert.ok(!log.err.join().includes(TOKEN));
   });
 
+  // AI-Pilot [AAP-848]: IAP refusal names the group and client ID, never the token
+  for (const status of [401, 403]) {
+    it(`${status} -> 2 with IAP refusal hint, no token`, async () => {
+      const { deps, log } = harness({ status });
+      assert.equal(await run([ID], deps), 2);
+      assert.match(log.err.join('\n'), /refused by IAP.*IAP_CLIENT_ID/);
+      assert.ok(!log.out.concat(log.err).join().includes(TOKEN));
+      assert.ok(!log.err.join().includes('client-id'));
+    });
+  }
+
   for (const [name, o] of [
     ['401', { status: 401 }],
     ['500', { status: 500 }],
