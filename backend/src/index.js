@@ -5,12 +5,16 @@ const { loadConfig } = require('./lib/config');
 const { log } = require('./lib/logger');
 // AI-Pilot [AAP-825]: public funnel-event handler
 const { handleEvents } = require('./api/events');
+// AI-Pilot [AAP-823]: CSP/HSTS and standard security headers
+const { inlineScriptHashes, applySecurityHeaders } = require('./lib/security-headers');
 
 // AI-Pilot [AAP-819]: validate env at startup; all variables have defaults
 loadConfig();
 
 const port = Number(process.env.PORT) || 3000;
 const publicDir = path.resolve(__dirname, '..', 'public');
+// AI-Pilot [AAP-823]: hash inline bootstrap scripts once at startup
+const scriptHashes = inlineScriptHashes(publicDir);
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
@@ -30,6 +34,8 @@ function health(req, res) {
 
 // API routes live under /api; add handlers here.
 function handleApi(req, res, pathname) {
+  // AI-Pilot [AAP-823]: API responses are never cached
+  res.setHeader('Cache-Control', 'no-store');
   if (pathname === '/api/health') return health(req, res);
   // AI-Pilot [AAP-825]: public route, abuse bounded by EVENTS_DAILY_CAP
   if (pathname === '/api/events') return handleEvents(req, res);
@@ -79,6 +85,8 @@ function handleError(err, req, res, pathname) {
 }
 
 const server = http.createServer((req, res) => {
+  // AI-Pilot [AAP-823]: set first so error responses carry the headers too
+  applySecurityHeaders(res, scriptHashes);
   // AI-Pilot [AAP-819]: request log with pathname only, never the query string
   const started = process.hrtime.bigint();
   let logRoute;
