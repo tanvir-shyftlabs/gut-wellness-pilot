@@ -30,6 +30,8 @@ const underAny = (pathname, bases) => bases.some((b) => under(pathname, b));
 
 // AI-Pilot [AAP-822]: per-mode allowlist on decoded pathname; exact or segment-boundary match only
 function isAllowed(mode, method, pathname, assets = new Set()) {
+  // AI-Pilot [AAP-822]: deny dot segments, backslash and NUL so findFile cannot escape the allowed prefix
+  if (/[\\\0]/.test(pathname) || pathname.split('/').some((seg) => seg === '..' || seg === '.')) return false;
   const read = READ.includes(method);
   if (pathname === '/health' || pathname === '/api/health') return read;
   if (mode === 'admin') return method === 'POST' && pathname === '/api/admin/consent/withdraw';

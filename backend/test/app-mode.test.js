@@ -33,6 +33,10 @@ const rows = [
   ['GET', '/api/study/metrics/extra', false, false, false],
   ['GET', '/_nextfoo', false, false, false],
   ['GET', '/../study', false, false, false],
+  ['GET', '/_next/../study', false, false, false],
+  ['GET', '/favicon.ico/../study', false, false, false],
+  ['GET', '/_next/..\\study', false, false, false],
+  ['GET', '/_next/a\0b', false, false, false],
 ];
 
 for (const [method, p, ...expected] of rows) {
