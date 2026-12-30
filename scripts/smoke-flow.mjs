@@ -25,8 +25,9 @@ try {
   const context = await browser.newContext({ acceptDownloads: true, reducedMotion: 'reduce', viewport: DESKTOP });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-  page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) errors.push(`csp: ${m.text()}`); });
+  // AI-Pilot [AAP-844]: each recorded error names the page it happened on
+  page.on('pageerror', (e) => errors.push(`pageerror on ${page.url()}: ${e.message}`));
+  page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) errors.push(`csp on ${page.url()}: ${m.text()}`); });
 
   const step = (name) => console.log(`smoke-flow: ${name}`);
   const onScreen = (id) => page.waitForURL((u) => new URL(u).pathname.replace(/\/$/, '') === `/${id}`);
