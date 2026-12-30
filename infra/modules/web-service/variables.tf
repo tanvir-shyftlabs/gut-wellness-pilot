@@ -50,6 +50,13 @@ variable "public" {
   default     = true
 }
 
+# AI-Pilot [AAP-848]: put Identity-Aware Proxy in front of the service
+variable "iap_enabled" {
+  description = "Turn on Identity-Aware Proxy directly on the service; use with public = false."
+  type        = bool
+  default     = false
+}
+
 variable "service_account" {
   description = "Service account email the service runs as; null uses the default compute account."
   type        = string

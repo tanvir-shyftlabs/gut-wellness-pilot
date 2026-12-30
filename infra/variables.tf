@@ -61,3 +61,49 @@ variable "create_budget" {
   type        = bool
   default     = true
 }
+
+# AI-Pilot [AAP-848]: service account the study service runs as
+variable "study_service_account_email" {
+  description = "Service account email for the study service (roles/datastore.viewer). Created by hand, see docs/DEPLOY.md Part B."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z0-9-]+\\.iam\\.gserviceaccount\\.com$", var.study_service_account_email))
+    error_message = "study_service_account_email must be a service account email (name@project.iam.gserviceaccount.com)."
+  }
+}
+
+# AI-Pilot [AAP-848]: service account the admin service runs as
+variable "admin_service_account_email" {
+  description = "Service account email for the admin service (roles/datastore.user). Created by hand, see docs/DEPLOY.md Part B."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z0-9-]+\\.iam\\.gserviceaccount\\.com$", var.admin_service_account_email))
+    error_message = "admin_service_account_email must be a service account email (name@project.iam.gserviceaccount.com)."
+  }
+}
+
+# AI-Pilot [AAP-848]: IAP audience for the study service; empty fails closed (503)
+variable "study_iap_audience" {
+  description = "Signed Header JWT Audience from the study service's IAP settings. Empty until IAP is on; the service answers 503 not_configured until set."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.study_iap_audience == "" || can(regex("^/projects/[0-9]+/(locations/[a-z0-9-]+/services/[a-z0-9-]+|global/backendServices/[0-9]+)$", var.study_iap_audience))
+    error_message = "study_iap_audience must be empty or an IAP audience starting with /projects/<project-number>/."
+  }
+}
+
+# AI-Pilot [AAP-848]: IAP audience for the admin service; empty fails closed (503)
+variable "admin_iap_audience" {
+  description = "Signed Header JWT Audience from the admin service's IAP settings. Empty until IAP is on; the service answers 503 not_configured until set."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.admin_iap_audience == "" || can(regex("^/projects/[0-9]+/(locations/[a-z0-9-]+/services/[a-z0-9-]+|global/backendServices/[0-9]+)$", var.admin_iap_audience))
+    error_message = "admin_iap_audience must be empty or an IAP audience starting with /projects/<project-number>/."
+  }
+}
