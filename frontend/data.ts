@@ -49,6 +49,8 @@ export type Diet = 'Vegetarian' | 'Non-vegetarian';
 let chosenDiet: Diet | null = null;
 export const getDiet = () => chosenDiet;
 export const setDiet = (d: Diet) => { chosenDiet = d; };
+// AI-Pilot [AAP-844]: cleared by session reset on Finish
+export const resetDiet = () => { chosenDiet = null; };
 /** Screens opened directly (before About you) fall back to vegetarian. */
 export const activeDiet = (): Diet => chosenDiet ?? 'Vegetarian';
 

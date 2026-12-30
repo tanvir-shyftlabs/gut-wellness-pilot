@@ -1,7 +1,7 @@
 'use client';
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import type { Diet } from '@/data';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { resetDiet, type Diet } from '@/data';
 import type { Answers } from './engine';
 import type { ReportResponse } from './report';
 // AI-Pilot [AAP-840]: plain-HTTP safe session id
@@ -29,6 +29,8 @@ export interface Session {
   setDiet: (d: Diet) => void;
   setAnswers: (a: Answers) => void;
   setReport: (r: ReportResponse | null) => void;
+  // AI-Pilot [AAP-844]: Finish and clear session; wipes every field and renews sessionId
+  reset: () => void;
 }
 
 export const emptyBasics: Basics = { age: null, gender: 'Female', heightCm: null, weightKg: null };
@@ -36,15 +38,25 @@ export const emptyBasics: Basics = { age: null, gender: 'Female', heightCm: null
 const SessionContext = createContext<Session | null>(null);
 
 export function SessionProvider({ children, initialConsentReceiptId }: { children: ReactNode; initialConsentReceiptId?: string }) {
-  const [sessionId] = useState(newSessionId);
+  const [sessionId, setSessionId] = useState(newSessionId);
   const [consentReceiptId, setConsentReceiptId] = useState<string | undefined>(initialConsentReceiptId);
   const [basics, setBasics] = useState<Basics>(emptyBasics);
   const [diet, setDiet] = useState<Diet | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
   const [report, setReport] = useState<ReportResponse | null>(null);
+  // AI-Pilot [AAP-844]: clear all session state and the data.ts diet bridge
+  const reset = useCallback(() => {
+    setConsentReceiptId(undefined);
+    setBasics(emptyBasics);
+    setDiet(null);
+    setAnswers({});
+    setReport(null);
+    setSessionId(newSessionId());
+    resetDiet();
+  }, []);
   const value = useMemo(
-    () => ({ sessionId, consentReceiptId, basics, diet, answers, report, setConsentReceiptId, setBasics, setDiet, setAnswers, setReport }),
-    [sessionId, consentReceiptId, basics, diet, answers, report],
+    () => ({ sessionId, consentReceiptId, basics, diet, answers, report, setConsentReceiptId, setBasics, setDiet, setAnswers, setReport, reset }),
+    [sessionId, consentReceiptId, basics, diet, answers, report, reset],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

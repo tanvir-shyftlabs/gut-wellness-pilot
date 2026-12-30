@@ -55,7 +55,7 @@ beforeEach(() => {
     diet: 'Non-vegetarian',
     answers: {},
     report,
-    setConsentReceiptId: vi.fn(), setBasics: vi.fn(), setDiet: vi.fn(), setAnswers: vi.fn(), setReport: vi.fn(),
+    setConsentReceiptId: vi.fn(), setBasics: vi.fn(), setDiet: vi.fn(), setAnswers: vi.fn(), reset: vi.fn(), setReport: vi.fn(),
   };
   fetchMock.mockReset().mockImplementation(() => ok(config));
   vi.stubGlobal('fetch', fetchMock);
@@ -150,5 +150,15 @@ describe('Download', () => {
     render(<Download />);
     fireEvent.click(screen.getByRole('button', { name: 'Share anonymous feedback' }));
     expect(go).toHaveBeenCalledWith('feedback');
+    expect(session.current.reset).not.toHaveBeenCalled();
+  });
+
+  // AI-Pilot [AAP-844]: Finish resets the session before going to welcome
+  it('clears the session on Finish, then goes to welcome', async () => {
+    render(<Download />);
+    fireEvent.click(screen.getByRole('button', { name: 'Finish and clear session' }));
+    expect(session.current.reset).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(session.current.reset).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(go).mock.invocationCallOrder[0]);
+    expect(go).toHaveBeenCalledWith('welcome');
   });
 });

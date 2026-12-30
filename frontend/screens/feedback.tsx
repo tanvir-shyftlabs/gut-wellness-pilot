@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Button as StatefulButton } from '@/components/aceternity/stateful-button';
 import { feedbackQs } from '@/data';
 import { buildPayload, sendFeedback } from '@/lib/feedback';
+import { useSession } from '@/lib/session';
 import { Page } from './shared';
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -15,6 +16,7 @@ const ease = [0.16, 1, 0.3, 1] as const;
 function Thanks({ skipped = false }: { skipped?: boolean }) {
   const still = useReducedMotion();
   const heading = useRef<HTMLHeadingElement>(null);
+  const { reset } = useSession();
   useEffect(() => heading.current?.focus(), []);
   return (
     <Page className="max-w-xl items-center justify-center gap-4 px-6 py-10 text-center">
@@ -29,7 +31,8 @@ function Thanks({ skipped = false }: { skipped?: boolean }) {
       )}
       <h1 ref={heading} tabIndex={-1} className="font-display text-3xl font-semibold focus-visible:outline-none">{skipped ? 'Skipped' : 'Feedback sent'}</h1>
       <p className="max-w-[40ch] text-muted-foreground">{skipped ? 'No problem. Nothing was sent.' : 'It has no name, no answers and no report attached. Thank you for helping us test.'}</p>
-      <Button size="lg" onClick={() => go('welcome')}>Finish and clear session</Button>
+      {/* AI-Pilot [AAP-844]: clear the whole session before returning to welcome */}
+      <Button size="lg" onClick={() => { reset(); go('welcome'); }}>Finish and clear session</Button>
     </Page>
   );
 }
