@@ -20,6 +20,9 @@ const schema = z.object({
   // AI-Pilot [AAP-825]: daily cap on POST /api/events
   EVENTS_DAILY_CAP: positiveInt(10000),
   CONSENT_RETENTION_MONTHS: positiveInt(12),
+  // AI-Pilot [AAP-832]: consent daily cap and public privacy contact address
+  CONSENT_DAILY_CAP: positiveInt(500),
+  PRIVACY_CONTACT_EMAIL: z.string().optional(),
   MONGODB_URI: z.string().optional(),
   REDIS_URL: z.string().optional(),
   GCP_PROJECT: z.string().optional(),
