@@ -12,6 +12,9 @@ const { handleReport } = require('./api/report');
 const { assertFakeAllowed } = require('./lib/vertex');
 // AI-Pilot [AAP-831]: IAP-gated study metrics handler
 const { handleStudyMetrics } = require('./api/study-metrics');
+// AI-Pilot [AAP-832]: public config and consent handlers
+const { handleConfig } = require('./api/config');
+const { handleConsent } = require('./api/consent');
 // AI-Pilot [AAP-823]: CSP/HSTS and standard security headers
 const { inlineScriptHashes, applySecurityHeaders } = require('./lib/security-headers');
 
@@ -66,6 +69,9 @@ function handleApi(req, res, pathname) {
   if (pathname === '/api/events') return handleEvents(req, res);
   // AI-Pilot [AAP-830]: public route, bounded by the pilot gate
   if (pathname === '/api/report') return handleReport(req, res);
+  // AI-Pilot [AAP-832]: public participant routes; consent bounded by CONSENT_DAILY_CAP
+  if (pathname === '/api/config') return handleConfig(req, res);
+  if (pathname === '/api/consent') return handleConsent(req, res);
   // AI-Pilot [AAP-831]: study-mode only (app-mode guard), IAP-checked in the handler
   if (pathname === '/api/study/metrics') return handleStudyMetrics(req, res);
   return sendJson(res, 404, { error: 'Not found' });
