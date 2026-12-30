@@ -49,7 +49,7 @@ beforeEach(() => {
     diet: 'Non-vegetarian',
     answers: {},
     report,
-    setConsentReceiptId: vi.fn(), setBasics: vi.fn(), setDiet: vi.fn(), setAnswers: vi.fn(), setReport: vi.fn(),
+    setConsentReceiptId: vi.fn(), setBasics: vi.fn(), setDiet: vi.fn(), setAnswers: vi.fn(), reset: vi.fn(), setReport: vi.fn(),
   };
 });
 afterEach(() => { cleanup(); vi.mocked(go).mockClear(); vi.mocked(track).mockClear(); });

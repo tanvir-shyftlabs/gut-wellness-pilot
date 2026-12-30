@@ -22,7 +22,7 @@ const status: Record<Phase, string> = {
 
 export function Download() {
   const still = useReducedMotion();
-  const { report, diet, consentReceiptId } = useSession();
+  const { report, diet, consentReceiptId, reset } = useSession();
   const empty = !report || !diet;
   const [phase, setPhase] = useState<Phase>('loading');
   const [config, setConfig] = useState<PilotConfig | null>(null);
@@ -44,6 +44,8 @@ export function Download() {
     else load();
   }, [empty, load]);
   const retry = () => { setPhase('loading'); load(); };
+  // AI-Pilot [AAP-844]: clear the whole session before returning to welcome
+  const finish = () => { reset(); go('welcome'); };
   if (empty) return null;
 
   const done = phase === 'done';
@@ -165,7 +167,7 @@ export function Download() {
 
       <div className="flex w-full flex-col gap-2.5">
         <Button variant={done ? 'default' : 'outline'} size="lg" className="h-12 w-full text-base" onClick={() => go('feedback')}>Share anonymous feedback</Button>
-        <Button variant="ghost" className="h-12 w-full text-base" onClick={() => go('welcome')}>Finish and clear session</Button>
+        <Button variant="ghost" className="h-12 w-full text-base" onClick={finish}>Finish and clear session</Button>
       </div>
     </Page>
   );

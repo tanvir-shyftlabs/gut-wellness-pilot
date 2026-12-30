@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { AlertCircle, Check, Database, Eraser, FlaskConical, Lock, RotateCw, Sparkles, Stethoscope } from 'lucide-react';
 import { go } from '@/lib/router';
@@ -48,10 +48,10 @@ function Tick({ checked, onChange, children }: { checked: boolean; onChange: (v:
   );
 }
 
-// AI-Pilot [AAP-832]: inline alert; focus moves to it when it appears
+// AI-Pilot [AAP-832, AAP-844]: inline alert; focus moves to it in the same commit it appears
 function ConsentAlert({ children, onRetry }: { children: string; onRetry?: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { ref.current?.focus(); }, [children]);
+  useLayoutEffect(() => { ref.current?.focus(); }, [children]);
   return (
     <div ref={ref} tabIndex={-1} role="alert" className="flex flex-col gap-3 rounded-xl bg-destructive/10 p-4 text-sm text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <p className="flex items-start gap-2">

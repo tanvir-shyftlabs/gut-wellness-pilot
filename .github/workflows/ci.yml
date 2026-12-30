@@ -148,6 +148,8 @@ jobs:
             sleep 1
           done
           npm run smoke -- http://localhost:8081 --plain-http || { status=$?; echo "--- server log ---"; cat server.log; exit $status; }
+          # AI-Pilot [AAP-844]: browser flow from welcome to a downloaded PDF on fake data
+          node scripts/smoke-flow.mjs http://localhost:8081 || { status=$?; echo "--- server log ---"; cat server.log; exit $status; }
 
   build:
     runs-on: ubuntu-latest

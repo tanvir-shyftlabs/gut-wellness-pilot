@@ -29,7 +29,7 @@ beforeEach(() => {
     diet: 'Vegetarian',
     answers: { 'largest-meal': ['largest-meal-lunch'] },
     report: null,
-    setConsentReceiptId: vi.fn(), setBasics: vi.fn(), setDiet: vi.fn(), setAnswers: vi.fn(), setReport,
+    setConsentReceiptId: vi.fn(), setBasics: vi.fn(), setDiet: vi.fn(), setAnswers: vi.fn(), reset: vi.fn(), setReport,
   };
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.mocked(go).mockClear(); setReport.mockClear(); });

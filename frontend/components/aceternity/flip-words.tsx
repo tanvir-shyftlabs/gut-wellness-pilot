@@ -1,5 +1,5 @@
 "use client";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   AnimatePresence,
   motion,
@@ -7,6 +7,9 @@ import {
   useReducedMotion,
 } from "motion/react";
 import { cn } from "@/lib/utils";
+
+// AI-Pilot [AAP-844]: false while hydrating (server snapshot), true once mounted
+const noopSubscribe = () => () => {};
 
 export const FlipWords = ({
   words,
@@ -19,7 +22,10 @@ export const FlipWords = ({
 }) => {
   const [currentWord, setCurrentWord] = useState(words[0]);
   const [isAnimating, setIsAnimating] = useState<boolean>(false);
-  const reduceMotion = useReducedMotion();
+  // AI-Pilot [AAP-844]: first render matches the prebuilt HTML; reduced motion applies after mount
+  const prefersReduced = useReducedMotion();
+  const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const reduceMotion = mounted && prefersReduced;
 
   // thanks for the fix Julian - https://github.com/Julian-AT
   const startAnimation = useCallback(() => {

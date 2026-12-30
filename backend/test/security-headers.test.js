@@ -16,7 +16,7 @@ const HEADERS = {
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',
 };
 const CSP_REST =
-  "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+  "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -59,9 +59,13 @@ test('GET /, /api/health and /health carry every security header', async () => {
         assert.strictEqual(res.headers.get(name), value, `${name} on ${route}`);
       }
       const csp = res.headers.get('content-security-policy');
-      assert.match(csp, /^default-src 'self'; script-src 'self'( 'sha256-[A-Za-z0-9+/=]+')*; /, `csp on ${route}`);
+      assert.match(csp, /^default-src 'self'; script-src 'self' 'wasm-unsafe-eval'( 'sha256-[A-Za-z0-9+/=]+')*; /, `csp on ${route}`);
       assert.ok(csp.endsWith(CSP_REST), `csp tail on ${route}`);
-      assert.ok(!/script-src[^;]*unsafe/.test(csp), `no unsafe script-src on ${route}`);
+      assert.ok(!/script-src[^;]*'unsafe-(eval|inline)'/.test(csp), `no unsafe script-src on ${route}`);
+      assert.ok(csp.includes("'wasm-unsafe-eval'"), `wasm-unsafe-eval on ${route}`);
+      // AI-Pilot [AAP-844]: data: only on connect-src (PDF wasm) and img-src, never on script-src
+      assert.ok(csp.includes("connect-src 'self' data:;"), `connect-src data: on ${route}`);
+      assert.ok(!/(default|script)-src[^;]*data:/.test(csp), `no data: on script-src on ${route}`);
     }
   });
 });
@@ -95,7 +99,7 @@ test('inlineScriptHashes hashes only executable inline scripts', () => {
 
     const headers = {};
     applySecurityHeaders({ setHeader: (k, v) => (headers[k] = v) }, [expected]);
-    assert.ok(headers['Content-Security-Policy'].includes(`script-src 'self' ${expected};`));
+    assert.ok(headers['Content-Security-Policy'].includes(`script-src 'self' 'wasm-unsafe-eval' ${expected};`));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -105,6 +109,6 @@ test('missing dir yields no hashes and a strict script-src', () => {
   assert.deepStrictEqual(inlineScriptHashes(path.join(os.tmpdir(), 'does-not-exist-aap-823')), []);
   const headers = {};
   applySecurityHeaders({ setHeader: (k, v) => (headers[k] = v) }, []);
-  assert.ok(headers['Content-Security-Policy'].includes("script-src 'self'; style-src"));
-  assert.ok(!/script-src[^;]*unsafe/.test(headers['Content-Security-Policy']));
+  assert.ok(headers['Content-Security-Policy'].includes("script-src 'self' 'wasm-unsafe-eval'; style-src"));
+  assert.ok(!/script-src[^;]*'unsafe-(eval|inline)'/.test(headers['Content-Security-Policy']));
 });
