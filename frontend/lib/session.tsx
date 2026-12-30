@@ -4,6 +4,8 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import type { Diet } from '@/data';
 import type { Answers } from './engine';
 import type { ReportResponse } from './report';
+// AI-Pilot [AAP-840]: plain-HTTP safe session id
+import { newSessionId } from './session-id';
 
 // AI-Pilot [AAP-829]: in-memory participant session; React state only, never stored or put in the URL
 export interface Basics {
@@ -34,7 +36,7 @@ export const emptyBasics: Basics = { age: null, gender: 'Female', heightCm: null
 const SessionContext = createContext<Session | null>(null);
 
 export function SessionProvider({ children, initialConsentReceiptId }: { children: ReactNode; initialConsentReceiptId?: string }) {
-  const [sessionId] = useState(() => crypto.randomUUID());
+  const [sessionId] = useState(newSessionId);
   const [consentReceiptId, setConsentReceiptId] = useState<string | undefined>(initialConsentReceiptId);
   const [basics, setBasics] = useState<Basics>(emptyBasics);
   const [diet, setDiet] = useState<Diet | null>(null);
