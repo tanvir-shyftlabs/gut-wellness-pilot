@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { Lock, ShieldCheck, Timer } from 'lucide-react';
 import { go } from '@/lib/router';
+import { track } from '@/lib/track';
 import { FlipWords } from '@/components/aceternity/flip-words';
 import { HoverBorderGradient } from '@/components/aceternity/hover-border-gradient';
 import { DottedGlowBackground } from '@/components/aceternity/dotted-glow-background';
@@ -62,7 +63,8 @@ export function Welcome() {
               transition={{ type: 'spring', stiffness: 160, damping: 16, delay: still ? 0 : 1.3 }}
               className="flex flex-col items-start gap-3 pt-2"
             >
-              <HoverBorderGradient onClick={() => go('consent')} className="px-7 py-3.5 text-base font-medium">
+              {/* AI-Pilot [AAP-829]: count the start, then go to consent */}
+              <HoverBorderGradient onClick={() => { track('started'); go('consent'); }} className="px-7 py-3.5 text-base font-medium">
                 Start my assessment
               </HoverBorderGradient>
               <p className="text-sm text-muted-foreground">No sign-up. Adults 18 and over.</p>
