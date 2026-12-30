@@ -1,9 +1,9 @@
-import { FlatCompat } from '@eslint/eslintrc';
+import coreWebVitals from 'eslint-config-next/core-web-vitals';
 
-// AI-Pilot [AAP-817]: flat ESLint config extending next/core-web-vitals
-const compat = new FlatCompat({ baseDirectory: import.meta.dirname });
-
-export default [
+// AI-Pilot [AAP-817, AAP-823]: native flat config from eslint-config-next 16
+const config = [
   { ignores: ['dist/**', '.next/**', 'node_modules/**', 'next-env.d.ts'] },
-  ...compat.extends('next/core-web-vitals'),
+  ...coreWebVitals,
 ];
+
+export default config;

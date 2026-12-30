@@ -7,12 +7,16 @@ const { parseAppMode, appModeGuard, listAssets } = require('./lib/app-mode');
 const { handleFeedback } = require('./api/feedback');
 // AI-Pilot [AAP-825]: public funnel-event handler
 const { handleEvents } = require('./api/events');
+// AI-Pilot [AAP-823]: CSP/HSTS and standard security headers
+const { inlineScriptHashes, applySecurityHeaders } = require('./lib/security-headers');
 
 // AI-Pilot [AAP-819]: validate env at startup; all variables have defaults
 loadConfig();
 
 const port = Number(process.env.PORT) || 3000;
 const publicDir = path.resolve(__dirname, '..', 'public');
+// AI-Pilot [AAP-823]: hash inline bootstrap scripts once at startup
+const scriptHashes = inlineScriptHashes(publicDir);
 
 // AI-Pilot [AAP-822]: fail startup on unknown APP_MODE, before listen
 let appMode;
@@ -93,6 +97,8 @@ function handleError(err, req, res, pathname) {
 }
 
 const server = http.createServer((req, res) => {
+  // AI-Pilot [AAP-823]: set first so error responses carry the headers too
+  applySecurityHeaders(res, scriptHashes);
   // AI-Pilot [AAP-819]: request log with pathname only, never the query string
   const started = process.hrtime.bigint();
   let logRoute;
@@ -112,6 +118,8 @@ const server = http.createServer((req, res) => {
   } catch {
     return sendJson(res, 400, { error: 'Bad request' });
   }
+  // AI-Pilot [AAP-823]: API responses are never cached, incl. guard 404s
+  if (pathname === '/api' || pathname.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
   // AI-Pilot [AAP-822]: allowlist runs before any handler or SPA fallback
   if (!guard(req, res, pathname)) return;
   Promise.resolve()
