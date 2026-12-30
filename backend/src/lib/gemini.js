@@ -130,7 +130,9 @@ async function generate(prompt, config, { prev } = {}, deps = {}) {
     }
   } catch (err) {
     status = err && typeof err.status === 'number' ? err.status : undefined;
-    reason = abortSignal.aborted ? 'timeout' : reasonFor(status);
+    // the SDK's own timeout may abort first, so its abort errors count as a timeout too
+    const timedOut = abortSignal.aborted || (err && (err.name === 'AbortError' || err.name === 'TimeoutError'));
+    reason = timedOut ? 'timeout' : reasonFor(status);
   }
   throw Object.assign(generationFailed(), { model, status, reason });
 }
