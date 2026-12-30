@@ -13,10 +13,12 @@
     "seed": "FIRESTORE_EMULATOR_HOST=${FIRESTORE_EMULATOR_HOST:-localhost:8085} GCP_PROJECT=demo-gut-wellness tsx scripts/seed-emulator.ts",
     "test": "npm --prefix frontend test && npm --prefix backend test && tsx --test tests/*.test.*",
     "smoke": "node scripts/smoke.mjs",
-    "licences": "node scripts/check-licences.js"
+    "licences": "node scripts/check-licences.js",
+    "withdraw-consent": "tsx scripts/withdraw-consent.ts"
   },
   "devDependencies": {
     "@google-cloud/firestore": "9.4.1",
+    "google-auth-library": "11.4.1",
     "tsx": "4.23.18"
   },
   "dependencies": {
