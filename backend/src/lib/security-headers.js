@@ -30,7 +30,8 @@ function inlineScriptHashes(dir) {
 
 // AI-Pilot [AAP-823]: security headers sent on every response
 function applySecurityHeaders(res, scriptHashes = []) {
-  const scriptSrc = ["'self'", ...scriptHashes].join(' ');
+  // AI-Pilot [AAP-844]: wasm-unsafe-eval lets @react-pdf/renderer compile WebAssembly; never 'unsafe-eval'
+  const scriptSrc = ["'self'", "'wasm-unsafe-eval'", ...scriptHashes].join(' ');
   res.setHeader(
     'Content-Security-Policy',
     `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,

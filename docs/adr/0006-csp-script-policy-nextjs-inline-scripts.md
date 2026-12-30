@@ -18,6 +18,7 @@ The backend sends the CSP header for HTML responses. `script-src` allows `'self'
 - Planned: hash generation in `npm run build:app` and the header in `backend/src/index.js`.
 - Hashes change on every build, so the header must come from the same build as the HTML.
 - Hashes are weaker than nonces only if an attacker can inject one of the exact allowed scripts. The `'unsafe-inline'` fallback would allow any inline script.
+- `script-src` also allows `'wasm-unsafe-eval'` (AAP-844): the client-side PDF builder (`@react-pdf/renderer`) compiles WebAssembly, which CSP blocks otherwise. It permits WebAssembly compilation only, not JavaScript `eval`; `'unsafe-eval'` stays forbidden.
 - `live-check` fails on blocked scripts, so a wrong policy shows up after deploy.
 
 ## When to revisit
