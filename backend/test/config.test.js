@@ -13,6 +13,11 @@ const defaults = {
   REPORT_IP_PER_MIN: 10,
   EVENTS_DAILY_CAP: 10000,
   CONSENT_RETENTION_MONTHS: 12,
+  // AI-Pilot [AAP-830]: Vertex AI defaults
+  VERTEX_FAKE: false,
+  VERTEX_LOCATION: 'asia-south1',
+  VERTEX_MODEL: 'gemini-2.5-flash',
+  REPORT_MAX_OUTPUT_TOKENS: 2048,
 };
 
 test('empty env gives defaults', () => {
@@ -39,4 +44,15 @@ test('invalid numbers are rejected', () => {
 // AI-Pilot [AAP-825]: EVENTS_DAILY_CAP parses from env
 test('EVENTS_DAILY_CAP coerces to a number', () => {
   assert.strictEqual(loadConfig({ EVENTS_DAILY_CAP: '5' }).EVENTS_DAILY_CAP, 5);
+});
+
+// AI-Pilot [AAP-830]: Vertex variables parse from env
+test('Vertex variables parse from env', () => {
+  const cfg = loadConfig({ VERTEX_FAKE: 'true', VERTEX_LOCATION: 'us-central1', VERTEX_MODEL: 'm', REPORT_MAX_OUTPUT_TOKENS: '512', K_SERVICE: 'svc' });
+  assert.strictEqual(cfg.VERTEX_FAKE, true);
+  assert.strictEqual(cfg.VERTEX_LOCATION, 'us-central1');
+  assert.strictEqual(cfg.VERTEX_MODEL, 'm');
+  assert.strictEqual(cfg.REPORT_MAX_OUTPUT_TOKENS, 512);
+  assert.strictEqual(cfg.K_SERVICE, 'svc');
+  assert.throws(() => loadConfig({ REPORT_MAX_OUTPUT_TOKENS: '0' }));
 });

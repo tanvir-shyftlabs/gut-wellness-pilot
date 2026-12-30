@@ -1,0 +1,34 @@
+// AI-Pilot [AAP-830]: prompt carries bands and fixed text, never identifiers or exact values
+const test = require('node:test');
+const assert = require('node:assert');
+const { idToText, buildPrompt } = require('../src/lib/prompt');
+const { PLACEHOLDER_EXCERPT } = require('../dist/core.cjs');
+
+const SESSION = '3b241101-e2bb-4255-8caf-4136c566a962';
+const answers = [
+  { questionId: 'largest-meal', optionId: 'largest-meal-late-dinner' },
+  { questionId: 'veg-protein-foods', optionId: 'veg-protein-dal' },
+];
+const prompt = buildPrompt({
+  ageBand: '30-44',
+  bmiBand: 'normal',
+  diet: 'vegetarian',
+  answerTexts: idToText(answers),
+  scores: { meals: 2, symptoms: 0 },
+  redFlags: [],
+});
+
+test('prompt contains bands, diet and mapped labels', () => {
+  assert.match(prompt, /Age band: 30–44/);
+  assert.match(prompt, /BMI band: Normal/);
+  assert.match(prompt, /Diet preference: Vegetarian/);
+  assert.match(prompt, /When is your largest meal of the day\? Dinner, after 9 pm/);
+  assert.match(prompt, /Dal and legumes/);
+  assert.match(prompt, /not a diagnosis/);
+});
+
+test('prompt has no identifiers, exact values, option ids or placeholder excerpts', () => {
+  for (const banned of [SESSION, '37', '23.4', 'female', 'largest-meal-late-dinner', 'veg-protein-dal', PLACEHOLDER_EXCERPT]) {
+    assert.ok(!prompt.includes(banned), banned);
+  }
+});

@@ -24,6 +24,12 @@ const schema = z.object({
   REDIS_URL: z.string().optional(),
   GCP_PROJECT: z.string().optional(),
   FIRESTORE_EMULATOR_HOST: z.string().optional(),
+  // AI-Pilot [AAP-830]: Vertex AI report generation; K_SERVICE is set by Cloud Run
+  VERTEX_FAKE: flag,
+  VERTEX_LOCATION: z.string().default('asia-south1'),
+  VERTEX_MODEL: z.string().default('gemini-2.5-flash'),
+  REPORT_MAX_OUTPUT_TOKENS: positiveInt(2048),
+  K_SERVICE: z.string().optional(),
 });
 
 // AI-Pilot [AAP-819]: parse env; empty strings count as unset
