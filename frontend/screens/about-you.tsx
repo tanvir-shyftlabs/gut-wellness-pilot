@@ -1,32 +1,40 @@
 import { useEffect, useState } from 'react';
-import { AnimatePresence, motion, useSpring, useTransform } from 'motion/react';
-import { Check, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { Check, CircleAlert, X } from 'lucide-react';
 import { go } from '@/lib/router';
+import { useSession } from '@/lib/session';
+import { BOUNDS, bmi, validateBasics } from '@/lib/bmi';
 import { cn } from '@/lib/utils';
 import { Button as StatefulButton } from '@/components/aceternity/stateful-button';
 import { Label, Select } from '@/components/ui/input';
 import { Tooltip } from '@/components/aceternity/tooltip-card';
-import { bmi, bmiBand, bmiBands, getDiet, participant, setDiet, type Diet } from '@/data';
+import { bmiBand, bmiBands, setDiet, type Diet } from '@/data';
 import { Page, StepBar } from './shared';
 
 const box = 'h-12 w-full rounded-xl border bg-card px-4 text-base transition-[border-color,box-shadow] duration-200';
 
 /** Label above, input below, unit inside on the right: the same for every field. */
-function Field({ id, label, unit, value, onChange, ok, hint }: { id: string; label: string; unit: string; value: string; onChange: (v: string) => void; ok: boolean; hint: string }) {
-  const [touched, setTouched] = useState(false);
+// AI-Pilot [AAP-829]: error shows once touched or non-empty, linked via aria-describedby
+function Field({ id, label, unit, value, onChange, ok, hint, placeholder }: { id: string; label: string; unit: string; value: string; onChange: (v: string) => void; ok: boolean; hint: string; placeholder: string }) {
+  const [blurred, setBlurred] = useState(false);
+  const still = useReducedMotion();
+  const touched = blurred || value.trim() !== '';
   const bad = touched && !ok;
+  const errorId = `${id}-error`;
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>
-      <motion.div animate={bad ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }} transition={{ duration: 0.35 }} className="relative">
+      <motion.div animate={bad && !still ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }} transition={{ duration: 0.35 }} className="relative">
         <input
           id={id}
-          inputMode="numeric"
+          inputMode="decimal"
+          placeholder={placeholder}
           value={value}
           onChange={e => onChange(e.target.value)}
-          onBlur={() => setTouched(true)}
+          onBlur={() => setBlurred(true)}
           aria-invalid={bad}
-          className={cn(box, 'pr-24 tabular-nums outline-none focus:border-primary focus:ring-2 focus:ring-primary/25', bad ? 'border-destructive' : ok && touched ? 'border-success' : 'border-border')}
+          aria-describedby={bad ? errorId : undefined}
+          className={cn(box, 'pr-24 tabular-nums outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/25', bad ? 'border-destructive' : ok && touched ? 'border-success' : 'border-border')}
         />
         <span className="pointer-events-none absolute right-4 top-1/2 flex -translate-y-1/2 items-center gap-2 text-sm text-muted-foreground">
           {unit}
@@ -48,7 +56,8 @@ function Field({ id, label, unit, value, onChange, ok, hint }: { id: string; lab
       </motion.div>
       <AnimatePresence>
         {bad && (
-          <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden text-sm text-destructive">
+          <motion.p id={errorId} initial={still ? false : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="flex items-center gap-1.5 overflow-hidden text-sm text-destructive">
+            <CircleAlert aria-hidden className="size-4 shrink-0" />
             {hint}
           </motion.p>
         )}
@@ -57,34 +66,56 @@ function Field({ id, label, unit, value, onChange, ok, hint }: { id: string; lab
   );
 }
 
-function BmiNumber({ value }: { value: number }) {
-  const spring = useSpring(value, { stiffness: 90, damping: 18 });
-  useEffect(() => spring.set(value), [spring, value]);
-  const text = useTransform(spring, x => x.toFixed(1));
-  return <motion.span>{text}</motion.span>;
-}
-
 const diets: { value: Diet; note: string }[] = [
   { value: 'Vegetarian', note: 'No meat, fish or eggs' },
   { value: 'Non-vegetarian', note: 'Includes eggs, chicken, fish or meat' },
 ];
 
+const str = (n: number | null) => (n === null ? '' : String(n));
+const [ageLo, ageHi] = BOUNDS.age;
+const [hLo, hHi] = BOUNDS.heightCm;
+const [wLo, wHi] = BOUNDS.weightKg;
+
+// AI-Pilot [AAP-829]: basics held in the in-memory session; redirects to consent without a receipt
 export function AboutYou() {
-  const [age, setAge] = useState(String(participant.age));
-  const [gender, setGender] = useState(participant.gender);
-  const [h, setH] = useState(String(participant.heightCm));
-  const [w, setW] = useState(String(participant.weightKg));
-  const [diet, setDietState] = useState<Diet | null>(getDiet());
+  const session = useSession();
+  const { basics, diet, consentReceiptId } = session;
+  const [age, setAge] = useState(str(basics.age));
+  const [gender, setGender] = useState(basics.gender);
+  const [h, setH] = useState(str(basics.heightCm));
+  const [w, setW] = useState(str(basics.weightKg));
   const [leaving, setLeaving] = useState(false);
+  const still = useReducedMotion();
+  useEffect(() => { if (!consentReceiptId) go('consent'); }, [consentReceiptId]);
+
+  const ok = validateBasics({ age, heightCm: h, weightKg: w });
   const hn = Number(h);
   const wn = Number(w);
-  const valid = hn >= 120 && hn <= 220 && wn >= 30 && wn <= 200 && Number(age) >= 18 && diet !== null;
-  const bmiOk = hn >= 120 && hn <= 220 && wn >= 30 && wn <= 200;
+  const fieldsOk = ok.age && ok.heightCm && ok.weightKg;
+  const valid = fieldsOk && diet !== null;
+  const bmiOk = ok.heightCm && ok.weightKg;
   const v = bmiOk ? bmi(hn, wn) : 0;
   const band = bmiBand(v);
   const pos = Math.max(0, Math.min(100, ((v - 12) / (35 - 12)) * 100));
+  const reason = diet === null ? 'Choose a diet preference' : !fieldsOk ? 'Fix the highlighted fields' : null;
 
-  const pick = (d: Diet) => { setDietState(d); setDiet(d); };
+  // Commit on every change so going back keeps the values; invalid entries are held as null.
+  const commit = (next: { age?: string; gender?: string; h?: string; w?: string }) => {
+    const a = next.age ?? age, g = next.gender ?? gender, hh = next.h ?? h, ww = next.w ?? w;
+    const c = validateBasics({ age: a, heightCm: hh, weightKg: ww });
+    session.setBasics({
+      age: c.age ? Number(a) : null,
+      gender: g,
+      heightCm: c.heightCm ? Number(hh) : null,
+      weightKg: c.weightKg ? Number(ww) : null,
+    });
+  };
+  const onAge = (x: string) => { setAge(x); commit({ age: x }); };
+  const onGender = (x: string) => { setGender(x); commit({ gender: x }); };
+  const onH = (x: string) => { setH(x); commit({ h: x }); };
+  const onW = (x: string) => { setW(x); commit({ w: x }); };
+  // setDiet in data.ts bridges questions/report/download until they read the session.
+  const pick = (d: Diet) => { session.setDiet(d); setDiet(d); };
   const next = () =>
     new Promise<void>(res => {
       setTimeout(() => {
@@ -92,6 +123,8 @@ export function AboutYou() {
         setTimeout(() => { go('questions'); res(); }, 350);
       }, 900);
     });
+
+  if (!consentReceiptId) return null;
 
   return (
     <Page className={cn('max-w-xl gap-6 px-6 py-8 transition-[opacity,transform,filter] duration-300', leaving && '-translate-x-8 opacity-0 blur-sm')}>
@@ -102,22 +135,22 @@ export function AboutYou() {
       </div>
 
       <div className="flex flex-col gap-5">
-        <Field id="age" label="Age" unit="years" value={age} onChange={setAge} ok={Number(age) >= 18} hint="You must be 18 or older." />
+        <Field id="age" label="Age" unit="years" value={age} onChange={onAge} ok={ok.age} placeholder="e.g. 34" hint={`Enter an age from ${ageLo} to ${ageHi}`} />
         <div className="flex flex-col gap-2">
           <Label htmlFor="gender">Gender</Label>
-          <Select id="gender" value={gender} onChange={e => setGender(e.target.value)} className="h-12 w-full rounded-xl px-4 text-base transition-shadow focus:ring-2 focus:ring-primary/25">
+          <Select id="gender" value={gender} onChange={e => onGender(e.target.value)} className="h-12 w-full rounded-xl px-4 text-base transition-shadow focus:ring-2 focus:ring-primary/25">
             <option>Female</option>
             <option>Male</option>
             <option>Another gender</option>
             <option>Prefer not to say</option>
           </Select>
         </div>
-        <Field id="h" label="Height" unit="cm" value={h} onChange={setH} ok={hn >= 120 && hn <= 220} hint="Enter 120 to 220 cm." />
-        <Field id="w" label="Weight" unit="kg" value={w} onChange={setW} ok={wn >= 30 && wn <= 200} hint="Enter 30 to 200 kg." />
+        <Field id="h" label="Height" unit="cm" value={h} onChange={onH} ok={ok.heightCm} placeholder="e.g. 170" hint={`Enter a height from ${hLo} to ${hHi} cm`} />
+        <Field id="w" label="Weight" unit="kg" value={w} onChange={onW} ok={ok.weightKg} placeholder="e.g. 65" hint={`Enter a weight from ${wLo} to ${wHi} kg`} />
 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium leading-none">Diet preference</legend>
-          <div role="radiogroup" aria-required="true" aria-label="Diet preference" className="flex flex-col gap-2.5">
+          <div role="radiogroup" aria-required="true" aria-label="Diet preference" aria-describedby={diet === null ? 'diet-hint' : undefined} className="flex flex-col gap-2.5">
             {diets.map(d => {
               const on = diet === d.value;
               return (
@@ -147,7 +180,7 @@ export function AboutYou() {
               );
             })}
           </div>
-          {diet === null && <p className="text-sm text-muted-foreground">Required. Your plan and questions follow this choice.</p>}
+          {diet === null && <p id="diet-hint" className="text-sm text-muted-foreground">Required. Your plan and questions follow this choice.</p>}
         </fieldset>
       </div>
 
@@ -158,7 +191,7 @@ export function AboutYou() {
               <Tooltip content="Body mass index is weight divided by height squared. It is a rough guide that ignores muscle, age and body shape.">
                 <span className="text-sm font-medium underline decoration-dotted underline-offset-4">Your BMI</span>
               </Tooltip>
-              <span className="font-display text-4xl font-semibold tabular-nums"><BmiNumber value={v} /></span>
+              <span className="font-display text-4xl font-semibold tabular-nums" data-testid="bmi-value">{v.toFixed(1)}</span>
             </div>
             <div className="relative mt-5 flex h-3 gap-1">
               {bmiBands.map(b => (
@@ -167,7 +200,8 @@ export function AboutYou() {
               <motion.div
                 className="absolute -top-1.5 size-6 -translate-x-1/2 rounded-full border-4 border-background bg-foreground shadow-md"
                 animate={{ left: `${pos}%` }}
-                transition={{ type: 'spring', stiffness: 120, damping: 16 }}
+                // AI-Pilot [AAP-829]: marker eases over --duration-base, instant under reduced motion
+                transition={still ? { duration: 0 } : { duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
               />
             </div>
             <AnimatePresence mode="wait">
@@ -184,11 +218,18 @@ export function AboutYou() {
             </AnimatePresence>
           </>
         ) : (
-          <p className="text-sm text-muted-foreground">Enter a height of 120 to 220 cm and a weight of 30 to 200 kg to see your BMI.</p>
+          <p className="text-sm text-muted-foreground">Enter height and weight to see your BMI</p>
         )}
       </section>
 
-      <StatefulButton disabled={!valid} onClick={next} className="h-12 w-full text-base disabled:cursor-not-allowed disabled:opacity-50">
+      {/* AI-Pilot [AAP-829]: visible reason above a disabled Continue; muted fill, not opacity */}
+      {reason && <p id="continue-reason" className="-mb-3 text-sm text-foreground">{reason}</p>}
+      <StatefulButton
+        disabled={!valid}
+        aria-describedby={reason ? 'continue-reason' : undefined}
+        onClick={next}
+        className="h-12 min-h-11 w-full bg-primary text-base text-primary-foreground hover:ring-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-foreground disabled:hover:ring-0"
+      >
         Continue to questions
       </StatefulButton>
     </Page>
