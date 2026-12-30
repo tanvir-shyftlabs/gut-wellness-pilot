@@ -5,7 +5,9 @@ import '@fontsource/fraunces/700.css';
 import './globals.css';
 import './craft.css';
 import type { Metadata } from 'next';
+import { SessionProvider } from '@/lib/session';
 export const metadata: Metadata = { title: 'gut-wellness-pilot', description: "Single Next.js codebase built into one container image and deployed as three Cloud Run services: the public participant app with its Report and Pilot data APIs, the IAP-protected study dashboard, and the IAP-protected admin withdrawal API. Also holds the operator withdrawal script, the withdrawal runbook, and the versioned question, scoring, safety, reference and validation-scenario content." };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="en"><body>{children}</body></html>;
+  // AI-Pilot [AAP-829]: session lives in the root layout so it survives navigation, not reloads
+  return <html lang="en"><body><SessionProvider>{children}</SessionProvider></body></html>;
 }
