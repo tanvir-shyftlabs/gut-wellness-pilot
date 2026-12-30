@@ -33,7 +33,7 @@ const body = (o: Record<string, unknown> = {}) => ({
   ...o,
 });
 const ok = (b: unknown) => ({ status: 200, json: async () => b });
-const stub = (impl: (url: string) => unknown) => { const f = vi.fn(impl as never); vi.stubGlobal('fetch', f); return f; };
+const stub = (impl: (url: string) => unknown) => { const f = vi.fn(impl); vi.stubGlobal('fetch', f); return f; };
 
 describe('Study', () => {
   it('shows loading while pending', () => {

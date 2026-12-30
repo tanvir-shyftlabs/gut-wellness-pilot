@@ -210,14 +210,14 @@ export function Study() {
   // AI-Pilot [AAP-835]: fetch per period; abort so a stale response never overwrites the latest
   useEffect(() => {
     const ctl = new AbortController();
-    setState({ status: 'loading' });
     fetchStudyMetrics(days, ctl.signal).then(
       data => { if (!ctl.signal.aborted) setState({ status: 'ready', data }); },
       e => { if (!ctl.signal.aborted) setState({ status: 'error', code: e instanceof StudyMetricsError ? e.status : 0 }); },
     );
     return () => ctl.abort();
   }, [days, tries]);
-  const retry = useCallback(() => setTries(t => t + 1), []);
+  const reload = useCallback(() => setState({ status: 'loading' }), []);
+  const retry = useCallback(() => { reload(); setTries(t => t + 1); }, [reload]);
 
   const ready = state.status === 'ready' ? state.data : null;
   const open = ready ? ready.gates.filter(g => g.status !== 'approved').length : 0;
@@ -238,7 +238,7 @@ export function Study() {
         </div>
         <div role="group" aria-label="Period" className="flex flex-wrap gap-2">
           {PERIODS.map(p => (
-            <Button key={p} variant={days === p ? 'default' : 'outline'} aria-pressed={days === p} className="min-h-10" onClick={() => setDays(p)}>
+            <Button key={p} variant={days === p ? 'default' : 'outline'} aria-pressed={days === p} className="min-h-10" onClick={() => { reload(); setDays(p); }}>
               Last {p} days
             </Button>
           ))}
@@ -250,7 +250,7 @@ export function Study() {
       {state.status === 'error' && (
         <Card role="alert">
           <CardContent className="flex flex-col items-start gap-3 pt-5">
-            <h2 className="flex items-center gap-2 text-lg font-semibold"><TriangleAlert className="size-5" aria-hidden />Can't load pilot data</h2>
+            <h2 className="flex items-center gap-2 text-lg font-semibold"><TriangleAlert className="size-5" aria-hidden />Can&apos;t load pilot data</h2>
             <p className="max-w-[65ch] text-sm">
               Access to this page goes through IAP and the study-authorized group. Ask a study admin to add you, then retry.
               {state.code === 0 ? ' Check your connection as well.' : ''}
