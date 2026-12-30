@@ -8,7 +8,7 @@ function reply(res, status, body) {
 }
 
 // AI-Pilot [AAP-831]: IAP-gated read-only GET /api/study/metrics; 405 -> 401/503 -> 400 -> 503 -> 200
-async function handleStudyMetrics(req, res, { iap = requireIap } = {}) {
+async function handleStudyMetrics(req, res, { iap = requireIap, getDb = getFirestore } = {}) {
   if (req.method !== 'GET') return reply(res, 405, { error: 'Method not allowed' });
   try {
     await iap(req);
@@ -22,7 +22,7 @@ async function handleStudyMetrics(req, res, { iap = requireIap } = {}) {
   if (!(days >= 1 && days <= 90)) return reply(res, 400, { error: 'invalid_input' });
   if (!isConfigured()) return notConfigured(res);
 
-  const metrics = await buildMetrics(getFirestore(), days);
+  const metrics = await buildMetrics(getDb(), days);
   return reply(res, 200, { asOf: new Date().toISOString(), timeZone: 'Asia/Kolkata', unauthenticatedPilotData: true, ...metrics });
 }
 
