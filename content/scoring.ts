@@ -77,3 +77,30 @@ export const redFlags = redFlagsSchema.parse([
 
 export type ScoringRule = z.infer<typeof scoringRuleSchema>;
 export type RedFlag = z.infer<typeof redFlagSchema>;
+
+// AI-Pilot [AAP-824]: age and BMI bands as data; min inclusive, max exclusive, contiguous. Draft cut-offs for clinical review.
+export const bandSchema = z.object({ id, label: text, min: z.number(), max: z.number() }).refine(b => b.min < b.max, 'band min must be below max');
+
+export const bandsSchema = z.array(bandSchema).min(1).superRefine((bands, ctx) => {
+  checkUnique(bands.map(b => b.id), 'band id', ctx);
+  bands.forEach((b, i) => {
+    if (i > 0 && b.min !== bands[i - 1].max)
+      ctx.addIssue({ code: 'custom', path: [i], message: `band ${b.id} must start where the previous band ends` });
+  });
+});
+
+export const ageBands = bandsSchema.parse([
+  { id: '18-29', label: '18\u201329', min: 18, max: 30 },
+  { id: '30-44', label: '30\u201344', min: 30, max: 45 },
+  { id: '45-59', label: '45\u201359', min: 45, max: 60 },
+  { id: '60-100', label: '60\u2013100', min: 60, max: 101 },
+]);
+
+export const bmiBands = bandsSchema.parse([
+  { id: 'underweight', label: 'Underweight', min: 10, max: 18.5 },
+  { id: 'normal', label: 'Normal', min: 18.5, max: 25 },
+  { id: 'overweight', label: 'Overweight', min: 25, max: 30 },
+  { id: 'obese', label: 'Obese', min: 30, max: 61 },
+]);
+
+export type Band = z.infer<typeof bandSchema>;

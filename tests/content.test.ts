@@ -109,3 +109,12 @@ test('schemas reject bad data', () => {
   const withEmail = { ...consentNotice, text: ['Write to someone@example.com'] };
   assert.equal(content.consentNoticeSchema.safeParse(withEmail).success, false);
 });
+
+// AI-Pilot [AAP-824]: age and BMI bands must be contiguous and cover the valid range.
+test('age and BMI bands are contiguous and cover the valid range', () => {
+  for (const [bands, lo, hi] of [[content.ageBands, 18, 100], [content.bmiBands, 10, 60]] as const) {
+    assert.equal(bands[0].min, lo);
+    assert.ok(bands[bands.length - 1].max > hi);
+    bands.slice(1).forEach((b, i) => assert.equal(b.min, bands[i].max));
+  }
+});
