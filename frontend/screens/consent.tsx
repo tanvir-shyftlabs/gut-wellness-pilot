@@ -103,18 +103,13 @@ export function Consent() {
   const ready = agree && adult;
   const busy = submit === 'submitting' || submit === 'done';
 
-  const loadConfig = useCallback(async () => {
-    setPhase('loading');
-    try {
-      const c = await getConfig();
-      setConfig(c);
-      setPhase(!c.pilotOpen && !c.synthetic ? 'closed' : 'ready');
-    } catch {
-      setPhase('error');
-    }
-  }, []);
+  const loadConfig = useCallback(() => getConfig().then(
+    c => { setConfig(c); setPhase(!c.pilotOpen && !c.synthetic ? 'closed' : 'ready'); },
+    () => setPhase('error'),
+  ), []);
 
   useEffect(() => { void loadConfig(); }, [loadConfig]);
+  const retryConfig = () => { setPhase('loading'); void loadConfig(); };
 
   // AI-Pilot [AAP-832]: one request per tap; the button's promise stays pending until it settles
   const onAgree = async () => {
@@ -162,7 +157,7 @@ export function Consent() {
           </div>
         )}
         {phase === 'closed' && <ClosedPanel />}
-        {phase === 'error' && <ConsentAlert onRetry={loadConfig}>{CONFIG_ERROR}</ConsentAlert>}
+        {phase === 'error' && <ConsentAlert onRetry={retryConfig}>{CONFIG_ERROR}</ConsentAlert>}
       </Page>
     );
   }
