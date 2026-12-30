@@ -7,6 +7,8 @@ const { parseAppMode, appModeGuard, listAssets } = require('./lib/app-mode');
 const { handleFeedback } = require('./api/feedback');
 // AI-Pilot [AAP-825]: public funnel-event handler
 const { handleEvents } = require('./api/events');
+// AI-Pilot [AAP-831]: IAP-gated study metrics handler
+const { handleStudyMetrics } = require('./api/study-metrics');
 // AI-Pilot [AAP-823]: CSP/HSTS and standard security headers
 const { inlineScriptHashes, applySecurityHeaders } = require('./lib/security-headers');
 
@@ -51,6 +53,8 @@ function handleApi(req, res, pathname) {
   if (pathname === '/api/feedback') return handleFeedback(req, res);
   // AI-Pilot [AAP-825]: public route, abuse bounded by EVENTS_DAILY_CAP
   if (pathname === '/api/events') return handleEvents(req, res);
+  // AI-Pilot [AAP-831]: study-mode only (app-mode guard), IAP-checked in the handler
+  if (pathname === '/api/study/metrics') return handleStudyMetrics(req, res);
   return sendJson(res, 404, { error: 'Not found' });
 }
 
