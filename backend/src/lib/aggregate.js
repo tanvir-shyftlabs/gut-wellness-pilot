@@ -23,13 +23,8 @@ function dayKeys(days, now) {
 
 // AI-Pilot [AAP-831]: pooled rating distributions; days under SUPPRESS_BELOW docs are dropped from every window
 function ratingDistributions(docs) {
-  const byDay = new Map();
-  for (const d of docs) {
-    const day = d.get('day');
-    if (!byDay.has(day)) byDay.set(day, []);
-    byDay.get(day).push(d.get('ratings'));
-  }
-  const included = [...byDay.values()].filter((r) => r.length >= SUPPRESS_BELOW).flat();
+  const byDay = Map.groupBy(docs, (d) => d.get('day'));
+  const included = [...byDay.values()].filter((g) => g.length >= SUPPRESS_BELOW).flat().map((d) => d.get('ratings'));
   const ratings = {};
   for (const id of FEEDBACK_QUESTION_IDS) {
     if (included.length === 0) {
