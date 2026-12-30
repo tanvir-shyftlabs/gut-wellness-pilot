@@ -13,6 +13,8 @@ const defaults = {
   REPORT_IP_PER_MIN: 10,
   EVENTS_DAILY_CAP: 10000,
   CONSENT_RETENTION_MONTHS: 12,
+  // AI-Pilot [AAP-832]: consent daily cap default
+  CONSENT_DAILY_CAP: 500,
   // AI-Pilot [AAP-830]: Vertex AI defaults
   VERTEX_FAKE: false,
   VERTEX_LOCATION: 'asia-south1',
