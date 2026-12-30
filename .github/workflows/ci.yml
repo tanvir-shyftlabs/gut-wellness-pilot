@@ -100,3 +100,38 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build Docker image
         run: docker build .
+
+  # AI-Pilot [AAP-823]: supply-chain gate — npm audit (high+) and licence allowlist
+  supply-chain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+            backend/package-lock.json
+      - name: Install root dependencies
+        run: npm ci
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: frontend
+      - name: Install backend dependencies
+        run: npm ci
+        working-directory: backend
+      - name: Audit root dependencies
+        run: npm audit --audit-level=high
+      - name: Audit frontend dependencies
+        run: npm audit --audit-level=high
+        working-directory: frontend
+      - name: Audit backend dependencies
+        run: npm audit --audit-level=high
+        working-directory: backend
+      - name: Check dependency licences
+        run: npm run licences
