@@ -2,10 +2,8 @@ import { Clock, Droplets, Moon, Brain, Footprints, Stethoscope, type LucideIcon 
 
 export const participant = { name: 'Aarav Mehta', age: 34, gender: 'Male', heightCm: 172, weightKg: 74 };
 
-export function bmi(heightCm: number, weightKg: number) {
-  const m = heightCm / 100;
-  return Math.round((weightKg / (m * m)) * 10) / 10;
-}
+// AI-Pilot [AAP-829]: bmi moved to lib/bmi; re-exported for existing screens
+export { bmi } from '@/lib/bmi';
 
 // Asian-Indian cut-offs (WHO Asia-Pacific): orientation only, not a diagnosis.
 export const bmiBands = [
