@@ -76,6 +76,11 @@ export async function run(argv: string[], deps: Deps = realDeps()): Promise<numb
     deps.out(`not found ${receiptId}`);
     return 1;
   }
+  // AI-Pilot [AAP-848]: IAP refused the token or the caller is not in the allowed group
+  if (res.status === 401 || res.status === 403) {
+    deps.err(`error: sign-in refused by IAP (HTTP ${res.status}). Check that you are in the privacy and compliance group and that IAP_CLIENT_ID is set; see docs/privacy-withdrawal.md.`);
+    return 2;
+  }
   if (res.status !== 200) return fail(`HTTP ${res.status}`);
   let body: { withdrawnAt?: unknown; alreadyWithdrawn?: unknown };
   try {

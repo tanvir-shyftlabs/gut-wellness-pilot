@@ -24,6 +24,9 @@ jobs:
           GCP_IMAGE_REPOSITORY: ${{ vars.GCP_IMAGE_REPOSITORY }}
           GCP_SERVICE: ${{ vars.GCP_SERVICE }}
           APP_URL: ${{ vars.APP_URL }}
+          # AI-Pilot [AAP-848]: optional IAP services that get the same image; empty skips them
+          GCP_STUDY_SERVICE: ${{ vars.GCP_STUDY_SERVICE }}
+          GCP_ADMIN_SERVICE: ${{ vars.GCP_ADMIN_SERVICE }}
           GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
           APP_ENV: ${{ secrets.APP_ENV }}
         run: bash .atlas/deploy.sh

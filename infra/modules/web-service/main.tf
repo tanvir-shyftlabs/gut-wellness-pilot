@@ -25,6 +25,8 @@ resource "google_cloud_run_v2_service" "this" {
   ingress             = "INGRESS_TRAFFIC_ALL"
   deletion_protection = var.deletion_protection
   labels              = local.labels
+  # AI-Pilot [AAP-848]: IAP in Terraform so a later apply never turns it off
+  iap_enabled = var.iap_enabled
 
   lifecycle {
     precondition {
