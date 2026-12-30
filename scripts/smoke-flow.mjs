@@ -64,7 +64,7 @@ try {
       return h.length === 1 && h[0].textContent !== prev;
     }, heading);
   }
-  await onScreen('generating');
+  // generating may finish before a wait on it starts, so wait on report only
   await onScreen('report');
   step('report generated');
 
