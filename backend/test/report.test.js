@@ -282,13 +282,14 @@ test('kill switch: 503 reports_disabled, no counter write, no model call', { ski
   await db().collection('config').doc('app').set({ reportsEnabled: false });
   const gen = counting();
   const s = await inProcess(gen);
+  const session = crypto.randomUUID();
   try {
     const before = await metrics();
-    const res = await post(s.url, valid());
+    const res = await post(s.url, valid({ sessionId: session }));
     assert.strictEqual(res.status, 503);
     assert.deepStrictEqual(await res.json(), { error: 'reports_disabled' });
     assert.strictEqual(gen.calls, 0);
-    assert.strictEqual((await sessionDoc(SESSION).get()).exists, false);
+    assert.strictEqual((await sessionDoc(session).get()).exists, false);
     assert.strictEqual((await db().collection('rate_limits').doc(`global-${today()}`).get()).exists, false);
     const after = await metrics();
     for (const f of ['reports_ok', 'reports_failed', 'cap_hits_session', ...DUR]) assert.strictEqual(delta(before, after, f), 0, f);
