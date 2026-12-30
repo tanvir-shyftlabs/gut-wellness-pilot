@@ -3,6 +3,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import type { Diet } from '@/data';
 import type { Answers } from './engine';
+import type { ReportResponse } from './report';
 // AI-Pilot [AAP-840]: plain-HTTP safe session id
 import { newSessionId } from './session-id';
 
@@ -21,10 +22,13 @@ export interface Session {
   diet: Diet | null;
   // AI-Pilot [AAP-833]: option IDs per question ID, in memory only
   answers: Answers;
+  // AI-Pilot [AAP-836]: generated report, in memory only; lost on refresh by design
+  report: ReportResponse | null;
   setConsentReceiptId: (id: string) => void;
   setBasics: (b: Basics) => void;
   setDiet: (d: Diet) => void;
   setAnswers: (a: Answers) => void;
+  setReport: (r: ReportResponse | null) => void;
 }
 
 export const emptyBasics: Basics = { age: null, gender: 'Female', heightCm: null, weightKg: null };
@@ -37,9 +41,10 @@ export function SessionProvider({ children, initialConsentReceiptId }: { childre
   const [basics, setBasics] = useState<Basics>(emptyBasics);
   const [diet, setDiet] = useState<Diet | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
+  const [report, setReport] = useState<ReportResponse | null>(null);
   const value = useMemo(
-    () => ({ sessionId, consentReceiptId, basics, diet, answers, setConsentReceiptId, setBasics, setDiet, setAnswers }),
-    [sessionId, consentReceiptId, basics, diet, answers],
+    () => ({ sessionId, consentReceiptId, basics, diet, answers, report, setConsentReceiptId, setBasics, setDiet, setAnswers, setReport }),
+    [sessionId, consentReceiptId, basics, diet, answers, report],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
