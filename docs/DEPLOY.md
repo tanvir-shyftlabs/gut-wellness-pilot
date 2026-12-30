@@ -79,11 +79,16 @@ gcloud run services update-traffic arch-2026122910245-7a6ef \
 
 Take `<previous-revision>` from the `revisions list` output. Or revert the commit on `main` and let the workflow redeploy.
 
-Then verify (there is no `npm run smoke` script; this check needs `playwright`):
+Then verify:
 
 ```bash
-node .atlas/live-check.mjs https://arch-2026122910245-7a6ef-mdkfn2i2tq-uc.a.run.app
+npm run smoke
 ```
+
+A pass means every endpoint check passed and the live browser check passed. If it prints `FAILED`, roll back again or escalate.
+
+For a non-default URL: `npm run smoke -- <url> [--plain-http]`.
+It needs `playwright`: `npm install --no-save playwright@1.64.1 && npx playwright install --with-deps chromium`.
 
 The next merge to `main` deploys a new image and takes 100% of traffic again.
 
