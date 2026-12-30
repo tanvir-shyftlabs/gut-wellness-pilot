@@ -7,9 +7,9 @@ const { parseAppMode, appModeGuard, listAssets } = require('./lib/app-mode');
 const { handleFeedback } = require('./api/feedback');
 // AI-Pilot [AAP-825]: public funnel-event handler
 const { handleEvents } = require('./api/events');
-// AI-Pilot [AAP-830]: report route and VERTEX_FAKE startup check
+// AI-Pilot [AAP-830, AAP-849]: report route and AI_FAKE startup check
 const { handleReport } = require('./api/report');
-const { assertFakeAllowed } = require('./lib/vertex');
+const { assertFakeAllowed } = require('./lib/gemini');
 // AI-Pilot [AAP-831]: IAP-gated study metrics handler
 const { handleStudyMetrics } = require('./api/study-metrics');
 // AI-Pilot [AAP-838]: IAP-gated admin withdrawal handler

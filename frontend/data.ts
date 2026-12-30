@@ -203,7 +203,7 @@ export const metrics = [
 export const gates = [
   { name: 'Privacy and legal review', owner: 'Legal or privacy professional', note: 'Confirms DPDP Act duties and consent wording', done: false },
   { name: 'Clinical and nutrition review', owner: 'Qualified professional, not yet named', note: 'Reviews question logic and safety guardrails', done: false },
-  { name: 'AI provider retention check', owner: 'Engineering', note: 'Vertex AI region and zero data retention settings', done: false },
+  { name: 'AI provider retention check', owner: 'Engineering', note: 'Gemini API data use reviewed; real-user reports stay blocked', done: false },
   { name: 'Consent screen live', owner: 'Product', note: 'Explicit, before any question', done: true },
   { name: 'Safety guardrails in report', owner: 'Product', note: 'Disclaimers and see-a-doctor notices', done: true },
 ];

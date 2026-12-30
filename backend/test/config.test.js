@@ -15,10 +15,8 @@ const defaults = {
   CONSENT_RETENTION_MONTHS: 12,
   // AI-Pilot [AAP-832]: consent daily cap default
   CONSENT_DAILY_CAP: 500,
-  // AI-Pilot [AAP-830]: Vertex AI defaults
-  VERTEX_FAKE: false,
-  VERTEX_LOCATION: 'asia-south1',
-  VERTEX_MODEL: 'gemini-2.5-flash',
+  // AI-Pilot [AAP-830, AAP-849]: Gemini defaults; no key and no models unless set
+  AI_FAKE: false,
   REPORT_MAX_OUTPUT_TOKENS: 2048,
 };
 
@@ -48,12 +46,13 @@ test('EVENTS_DAILY_CAP coerces to a number', () => {
   assert.strictEqual(loadConfig({ EVENTS_DAILY_CAP: '5' }).EVENTS_DAILY_CAP, 5);
 });
 
-// AI-Pilot [AAP-830]: Vertex variables parse from env
-test('Vertex variables parse from env', () => {
-  const cfg = loadConfig({ VERTEX_FAKE: 'true', VERTEX_LOCATION: 'us-central1', VERTEX_MODEL: 'm', REPORT_MAX_OUTPUT_TOKENS: '512', K_SERVICE: 'svc' });
-  assert.strictEqual(cfg.VERTEX_FAKE, true);
-  assert.strictEqual(cfg.VERTEX_LOCATION, 'us-central1');
-  assert.strictEqual(cfg.VERTEX_MODEL, 'm');
+// AI-Pilot [AAP-830, AAP-849]: Gemini variables parse from env
+test('Gemini variables parse from env', () => {
+  const cfg = loadConfig({ AI_FAKE: 'true', GEMINI_API_KEY: 'k', GEMINI_MODELS: 'a,b', REPORT_MAX_OUTPUT_TOKENS: '512', K_SERVICE: 'svc' });
+  assert.strictEqual(cfg.AI_FAKE, true);
+  assert.strictEqual(cfg.GEMINI_API_KEY, 'k');
+  assert.strictEqual(cfg.GEMINI_MODELS, 'a,b');
+  assert.strictEqual(loadConfig({ GEMINI_API_KEY: '', GEMINI_MODELS: '' }).GEMINI_API_KEY, undefined);
   assert.strictEqual(cfg.REPORT_MAX_OUTPUT_TOKENS, 512);
   assert.strictEqual(cfg.K_SERVICE, 'svc');
   assert.throws(() => loadConfig({ REPORT_MAX_OUTPUT_TOKENS: '0' }));

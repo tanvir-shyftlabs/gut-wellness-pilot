@@ -49,9 +49,9 @@ Names match `.env.example`.
 | `APP_MODE` | App mode flag | No | `.env` locally, `APP_ENV` deployed |
 | `GCP_PROJECT` | GCP project id | No | `.env` locally, `APP_ENV` deployed |
 | `FIRESTORE_EMULATOR_HOST` | Firestore emulator host:port | No | Local only, never set on the service |
-| `VERTEX_LOCATION` | Vertex AI region | No | `.env` locally, `APP_ENV` deployed |
-| `VERTEX_MODEL` | Vertex AI model name | No | `.env` locally, `APP_ENV` deployed |
-| `VERTEX_FAKE` | Use the fake Vertex client | No | `.env` locally, `APP_ENV` deployed |
+| `GEMINI_API_KEY` | Gemini API key for report generation | Yes | Secret Manager or a secret env (see below), never `APP_ENV` |
+| `GEMINI_MODELS` | Gemini models, comma-separated, tried in order (no default) | No | `.env` locally, `APP_ENV` deployed |
+| `AI_FAKE` | Return the sample report, no Gemini call | No | `.env` locally, `APP_ENV` deployed |
 | `REAL_USER_TESTING_ENABLED` | Allow real participants | No | `.env` locally, `APP_ENV` deployed |
 | `SYNTHETIC_MODE` | Synthetic data only | No | `.env` locally, `APP_ENV` deployed |
 | `REPORT_DAILY_CAP` | Daily cap on reports | No | `.env` locally, `APP_ENV` deployed |
@@ -75,6 +75,8 @@ Names match `.env.example`.
 
 - Local: `.env`, read by `npm run dev`.
 - Deployed, plain variables: the `APP_ENV` secret.
+- `GEMINI_API_KEY` goes in Secret Manager the same way as `IP_HASH_SECRET`. Never put it in `APP_ENV`. Without it (or without `GEMINI_MODELS`), `/api/report` answers `503 not_configured` and `/health` stays 200. Each model call waits at most 45 s, at most 2 calls per report; a 400, 403, 404, 429, 500, 503 or timeout moves to the next model.
+- `REAL_USER_TESTING_ENABLED=true` blocks report generation (`503 ai_blocked_real_users`) unless `AI_FAKE=true`, because free-tier Gemini content may be used by Google. See [ADR 0007](adr/0007-gemini-api-key-for-reports.md).
 - `IP_HASH_SECRET` goes in Secret Manager. `.atlas/deploy.sh` has no `--set-secrets` step, so mounting it on the service is a manual or DevOps step. Do not put it in `APP_ENV`.
 - `IAP_CLIENT_ID` is a secret. Set it through the deploy secret store and never commit it.
 
@@ -266,7 +268,7 @@ Notes:
 - [ ] Logging exclusion: request logs excluded from the log bucket
 - [ ] IAM: service accounts and roles reviewed, least privilege
 - [ ] IAP: protects the admin service
-- [ ] Vertex AI retention: prompt and response retention verified
+- [ ] Gemini API data use: reviewed what Google keeps and uses; real-user reports stay blocked until a separate approved ticket
 - [ ] Caching: no caching of personal or report responses
 - [ ] Abuse logging: caps and rate-limit events are logged without personal data
 

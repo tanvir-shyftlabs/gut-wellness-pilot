@@ -55,7 +55,7 @@ const CHECKS = [
     },
   },
   {
-    // 503 pilot_closed is the closed-pilot deploy rejecting before it reads the body; still no Vertex spend.
+    // AI-Pilot [AAP-849]: 503 pilot_closed or not_configured rejects before the body is read; no Gemini call.
     name: 'POST /api/report',
     method: 'POST',
     path: '/api/report',
@@ -64,7 +64,7 @@ const CHECKS = [
       if (res.status === 400) return null;
       if (res.status === 503) {
         const body = await res.json().catch(() => null);
-        if (body?.error === 'pilot_closed') return null;
+        if (body?.error === 'pilot_closed' || body?.error === 'not_configured') return null;
       }
       return `expected 400, got ${res.status}`;
     },

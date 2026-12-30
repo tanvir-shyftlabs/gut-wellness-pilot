@@ -137,7 +137,7 @@ jobs:
         env:
           PORT: 8081
           SYNTHETIC_MODE: "true"
-          VERTEX_FAKE: "true"
+          AI_FAKE: "true"
           FIRESTORE_EMULATOR_HOST: localhost:8080
           GCP_PROJECT: demo-ci
         run: |
