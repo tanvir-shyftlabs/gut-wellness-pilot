@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { loadConfig } = require('./lib/config');
 const { log } = require('./lib/logger');
+const { handleFeedback } = require('./api/feedback');
 // AI-Pilot [AAP-825]: public funnel-event handler
 const { handleEvents } = require('./api/events');
 // AI-Pilot [AAP-823]: CSP/HSTS and standard security headers
@@ -37,6 +38,8 @@ function handleApi(req, res, pathname) {
   // AI-Pilot [AAP-823]: API responses are never cached
   res.setHeader('Cache-Control', 'no-store');
   if (pathname === '/api/health') return health(req, res);
+  // AI-Pilot [AAP-826]: anonymous feedback route
+  if (pathname === '/api/feedback') return handleFeedback(req, res);
   // AI-Pilot [AAP-825]: public route, abuse bounded by EVENTS_DAILY_CAP
   if (pathname === '/api/events') return handleEvents(req, res);
   return sendJson(res, 404, { error: 'Not found' });
