@@ -11,6 +11,9 @@ const positiveInt = (def) => z.coerce.number().int().positive().default(def);
 const schema = z.object({
   REAL_USER_TESTING_ENABLED: flag,
   IP_RATE_LIMIT_ENABLED: flag,
+  // AI-Pilot [AAP-826]: synthetic mode and the feedback daily cap
+  SYNTHETIC_MODE: flag,
+  FEEDBACK_DAILY_CAP: positiveInt(500),
   REPORT_DAILY_CAP: positiveInt(100),
   REPORT_SESSION_CAP: positiveInt(5),
   REPORT_IP_PER_MIN: positiveInt(10),

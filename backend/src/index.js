@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { loadConfig } = require('./lib/config');
 const { log } = require('./lib/logger');
+const { handleFeedback } = require('./api/feedback');
 
 // AI-Pilot [AAP-819]: validate env at startup; all variables have defaults
 loadConfig();
@@ -29,6 +30,8 @@ function health(req, res) {
 // API routes live under /api; add handlers here.
 function handleApi(req, res, pathname) {
   if (pathname === '/api/health') return health(req, res);
+  // AI-Pilot [AAP-826]: anonymous feedback route
+  if (pathname === '/api/feedback') return handleFeedback(req, res);
   return sendJson(res, 404, { error: 'Not found' });
 }
 
