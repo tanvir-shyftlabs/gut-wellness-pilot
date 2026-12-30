@@ -36,6 +36,13 @@ if [ -n "$APP_ENV_FILE" ]; then
   [ -n "$GONE" ] && GCP_ENV+=(--remove-env-vars "$GONE")
 fi
 gcloud run services update "$GCP_SERVICE" --image "$IMAGE" --region "$GCP_REGION" ${GCP_ENV[@]+"${GCP_ENV[@]}"} --quiet
+# AI-Pilot [AAP-848]: same image on the IAP study/admin services; unset names are skipped.
+# Runs after the participant update, so a failure here never blocks it, and set -e fails the job
+# before the poll below. No GCP_ENV: APP_ENV holds participant values only. Not polled: IAP refuses anonymous requests.
+for svc in "${GCP_STUDY_SERVICE:-}" "${GCP_ADMIN_SERVICE:-}"; do
+  if [ -z "$svc" ]; then echo "deploy: study/admin service not configured, skipped"; continue; fi
+  gcloud run services update "$svc" --image "$IMAGE" --region "$GCP_REGION" --quiet
+done
 for attempt in $(seq 1 60); do
   CODE=$(curl -s -o /dev/null -m 10 -w "%{http_code}" "$APP_URL" || true)
   case "$CODE" in [234]??) echo "deploy: $APP_URL answers $CODE"; exit 0 ;; esac
