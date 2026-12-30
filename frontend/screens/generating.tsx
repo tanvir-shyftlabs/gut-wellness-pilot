@@ -19,11 +19,11 @@ const steps = [
 const STEP_MS = 1100;
 
 // AI-Pilot [AAP-836]: one message per API failure; only 502 and network errors can be retried
-type Failure = 'global' | 'session' | 'unavailable' | 'invalid' | 'retry';
+type Failure = 'global' | 'session' | 'ip' | 'unavailable' | 'invalid' | 'retry';
 
 function failureOf(e: unknown): Failure {
   const err = e instanceof ReportError ? e : new ReportError(0);
-  if (err.status === 429) return err.scope === 'session' ? 'session' : 'global';
+  if (err.status === 429) return err.scope === 'session' ? 'session' : err.scope === 'ip' ? 'ip' : 'global';
   if (err.status === 503) return 'unavailable';
   if (err.status === 400) return 'invalid';
   return 'retry';
@@ -32,6 +32,7 @@ function failureOf(e: unknown): Failure {
 const messages: Record<Failure, string> = {
   global: "Today's reports are used up, please try tomorrow.",
   session: 'You have reached the report limit for this session. Your answers are not saved.',
+  ip: 'Too many reports were requested from your network just now. Please wait a few minutes and come back.',
   unavailable: 'Reports are not available right now. Please come back later.',
   invalid: 'Something in your answers was not accepted.',
   retry: 'We could not make your report.',

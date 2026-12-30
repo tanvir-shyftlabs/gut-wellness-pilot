@@ -85,6 +85,13 @@ describe('Generating', () => {
     expect(retryButton()).toBeNull();
   });
 
+  it('shows the wait message and no Retry on a per-IP 429', async () => {
+    mockFetch(() => json(429, { error: 'rate_limited', scope: 'ip' }));
+    render(<Generating />);
+    expect((await screen.findByRole('alert')).textContent).toContain('Please wait a few minutes');
+    expect(retryButton()).toBeNull();
+  });
+
   it.each(['reports_disabled', 'pilot_closed'])('shows the not-available message and no Retry on 503 %s', async code => {
     mockFetch(() => json(503, { error: code }));
     render(<Generating />);
