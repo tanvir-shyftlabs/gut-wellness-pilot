@@ -3,6 +3,23 @@ const fs = require('fs');
 const path = require('path');
 
 const ALLOWED = new Set(['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'OFL-1.1']);
+// AI-Pilot [AAP-823]: reviewer-approved exceptions; name and exact licence must both match
+const APPROVED_EXCEPTIONS = new Map([
+  ['@img/sharp-libvips-linux-x64', 'LGPL-3.0-or-later'],
+  ['@img/sharp-libvips-linuxmusl-x64', 'LGPL-3.0-or-later'],
+  ['@img/sharp-wasm32', 'Apache-2.0 AND LGPL-3.0-or-later AND MIT'],
+  ['@isaacs/nonrecursive-glob-match', 'BlueOak-1.0.0'],
+  ['argparse', 'Python-2.0'],
+  ['axe-core', 'MPL-2.0'],
+  ['caniuse-lite', 'CC-BY-4.0'],
+  ['graceful-fs', 'BlueOak-1.0.0'],
+  ['language-subtag-registry', 'CC0-1.0'],
+  ['lightningcss-linux-x64-gnu', 'MPL-2.0'],
+  ['lightningcss-linux-x64-musl', 'MPL-2.0'],
+  ['lightningcss', 'MPL-2.0'],
+  ['minimatch', 'BlueOak-1.0.0'],
+  ['tslib', '0BSD'],
+]);
 const root = path.resolve(__dirname, '..');
 const offenders = new Map();
 
@@ -28,7 +45,7 @@ function checkPackage(dir) {
     return;
   }
   const licence = licenceOf(pkg);
-  if (!allowed(licence)) offenders.set(`${pkg.name}@${pkg.version}`, licence || '(none)');
+  if (!allowed(licence) && APPROVED_EXCEPTIONS.get(pkg.name) !== licence) offenders.set(`${pkg.name}@${pkg.version}`, licence || '(none)');
   walk(path.join(dir, 'node_modules'));
 }
 
