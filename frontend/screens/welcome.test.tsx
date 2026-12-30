@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+// @vitest-environment happy-dom
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { go } from '@/lib/router';
@@ -9,6 +9,8 @@ vi.mock('@/lib/router', () => ({ go: vi.fn() }));
 vi.mock('@/lib/track', () => ({ track: vi.fn() }));
 
 beforeAll(() => {
+  // AI-Pilot [AAP-829]: happy-dom leaves cancelled WAAPI finished promises unhandled (browsers mark them handled); use motion's JS animations
+  delete (Element.prototype as Partial<Element>).animate;
   // Every query matches, so prefers-reduced-motion: reduce is on for this file.
   window.matchMedia = ((query: string) => ({
     matches: query.includes('prefers-reduced-motion'), media: query, onchange: null,

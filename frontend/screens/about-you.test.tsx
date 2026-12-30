@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+// @vitest-environment happy-dom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { SessionProvider } from '@/lib/session';
@@ -9,6 +9,8 @@ import { AboutYou } from './about-you';
 vi.mock('@/lib/router', () => ({ go: vi.fn() }));
 
 beforeAll(() => {
+  // AI-Pilot [AAP-829]: happy-dom leaves cancelled WAAPI finished promises unhandled (browsers mark them handled); use motion's JS animations
+  delete (Element.prototype as Partial<Element>).animate;
   window.matchMedia ??= ((query: string) => ({
     matches: false, media: query, onchange: null,
     addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
