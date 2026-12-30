@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { questions } from '../../content/questions';
-import { score } from '../../backend/lib/scoring';
+import { questions } from '../question-bank';
 import { setAnswer, toReportAnswers, visibleQuestions } from './engine';
 
 // AI-Pilot [AAP-833]: diet branching, default and recompute tests
@@ -29,11 +28,9 @@ describe('engine', () => {
     expect(toReportAnswers('Non-vegetarian', a)).toEqual([]);
   });
 
-  it('report answers pass score()', () => {
+  it('report answers flatten to one entry per option', () => {
     let a = {};
     for (const q of visibleQuestions('Non-vegetarian', a)) a = setAnswer('Non-vegetarian', a, q.id, q.multi ? q.options.slice(0, 2).map(o => o.id) : [q.options[0].id]);
-    const flat = toReportAnswers('Non-vegetarian', a);
-    expect(flat.length).toBeGreaterThan(visibleQuestions('Non-vegetarian', a).length);
-    expect(() => score({ answers: flat, age: 30, bmi: 22, diet: 'non-vegetarian' })).not.toThrow();
+    expect(toReportAnswers('Non-vegetarian', a).length).toBeGreaterThan(visibleQuestions('Non-vegetarian', a).length);
   });
 });

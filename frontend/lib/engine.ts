@@ -1,4 +1,4 @@
-import { dietPreference, questions, type Question } from '../../content/questions';
+import { dietPreferenceId, questions, type BankQuestion } from '../question-bank';
 import type { Diet } from '@/data';
 
 // AI-Pilot [AAP-833]: pure diet-branched question selection; answers are option IDs per question ID
@@ -6,8 +6,8 @@ export type Answers = Record<string, string[]>;
 
 const dietOptionId = (diet: Diet | null): string => (diet === 'Non-vegetarian' ? 'non-vegetarian' : 'vegetarian');
 
-export function visibleQuestions(diet: Diet | null, answers: Answers): Question[] {
-  const known: Answers = { ...answers, [dietPreference.id]: [dietOptionId(diet)] };
+export function visibleQuestions(diet: Diet | null, answers: Answers): BankQuestion[] {
+  const known: Answers = { ...answers, [dietPreferenceId]: [dietOptionId(diet)] };
   return questions.filter(q => !q.showWhen || known[q.showWhen.questionId]?.includes(q.showWhen.optionId));
 }
 
