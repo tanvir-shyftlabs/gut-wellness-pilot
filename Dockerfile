@@ -4,6 +4,8 @@ FROM node:22-alpine AS fe
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm ci
+# AI-Pilot [AAP-833]: frontend imports ../content (question bank)
+COPY content/ /app/content/
 COPY frontend/ .
 RUN npm run build
 
