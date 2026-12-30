@@ -1,0 +1,21 @@
+{
+  "id": "synthetic-01",
+  "status": "draft-unapproved",
+  "input": {
+    "answers": [
+      { "questionId": "largest-meal", "optionId": "largest-meal-late-dinner" },
+      { "questionId": "water-intake", "optionId": "water-under-1l" },
+      { "questionId": "sleep-hours", "optionId": "sleep-under-5h" },
+      { "questionId": "weekly-symptoms", "optionId": "symptom-bloating" },
+      { "questionId": "weekly-symptoms", "optionId": "symptom-acidity" }
+    ],
+    "age": 30,
+    "bmi": 22,
+    "diet": "vegetarian"
+  },
+  "expected": {
+    "scores": { "meals": 3, "hydration": 3, "sleep": 3, "stress": 0, "activity": 0, "symptoms": 4 },
+    "redFlags": [],
+    "consultRequired": false
+  }
+}
