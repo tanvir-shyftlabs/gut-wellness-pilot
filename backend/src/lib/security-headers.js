@@ -28,13 +28,13 @@ function inlineScriptHashes(dir) {
   return [...hashes].sort();
 }
 
-// AI-Pilot [AAP-823]: security headers sent on every response
+// AI-Pilot [AAP-823, AAP-844]: security headers sent on every response; connect-src data: for PDF wasm
 function applySecurityHeaders(res, scriptHashes = []) {
   // AI-Pilot [AAP-844]: wasm-unsafe-eval lets @react-pdf/renderer compile WebAssembly; never 'unsafe-eval'
   const scriptSrc = ["'self'", "'wasm-unsafe-eval'", ...scriptHashes].join(' ');
   res.setHeader(
     'Content-Security-Policy',
-    `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
+    `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
   );
   res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   res.setHeader('X-Content-Type-Options', 'nosniff');

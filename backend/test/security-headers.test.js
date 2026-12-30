@@ -16,7 +16,7 @@ const HEADERS = {
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',
 };
 const CSP_REST =
-  "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+  "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -63,6 +63,9 @@ test('GET /, /api/health and /health carry every security header', async () => {
       assert.ok(csp.endsWith(CSP_REST), `csp tail on ${route}`);
       assert.ok(!/script-src[^;]*'unsafe-(eval|inline)'/.test(csp), `no unsafe script-src on ${route}`);
       assert.ok(csp.includes("'wasm-unsafe-eval'"), `wasm-unsafe-eval on ${route}`);
+      // AI-Pilot [AAP-844]: data: only on connect-src (PDF wasm) and img-src, never on script-src
+      assert.ok(csp.includes("connect-src 'self' data:;"), `connect-src data: on ${route}`);
+      assert.ok(!/(default|script)-src[^;]*data:/.test(csp), `no data: on script-src on ${route}`);
     }
   });
 });
