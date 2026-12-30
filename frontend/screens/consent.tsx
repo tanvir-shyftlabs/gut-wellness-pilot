@@ -19,7 +19,8 @@ const rows = [
     body: (
       <>
         An{' '}
-        <Tooltip content="Your answers go to a Google Cloud AI model in a region we confirm before launch. We check that the provider does not keep them.">
+        {/* AI-Pilot [AAP-849]: Gemini API key disclosure; legal review before real users */}
+        <Tooltip content="Your answers go to Google's Gemini AI. Google may keep and use them, so enter made-up details only.">
           <span className="underline decoration-dotted underline-offset-4">AI model</span>
         </Tooltip>{' '}
         reads them once to write your report and diet plan. Nothing else.
