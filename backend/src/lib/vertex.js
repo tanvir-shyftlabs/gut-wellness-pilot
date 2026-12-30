@@ -63,7 +63,7 @@ function assertFakeAllowed(config) {
 
 // AI-Pilot [AAP-830]: one Vertex AI call via ADC; SDK errors become a bare generation_failed
 async function generate(prompt, config) {
-  if (config.VERTEX_FAKE) return structuredClone(FAKE_OUTPUT);
+  if (config.VERTEX_FAKE) return FAKE_OUTPUT;
   try {
     const model = new VertexAI({ project: config.GCP_PROJECT, location: config.VERTEX_LOCATION }).getGenerativeModel(
       {
