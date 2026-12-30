@@ -3,6 +3,8 @@ const fs = require('fs');
 const path = require('path');
 const { loadConfig } = require('./lib/config');
 const { log } = require('./lib/logger');
+// AI-Pilot [AAP-825]: public funnel-event handler
+const { handleEvents } = require('./api/events');
 
 // AI-Pilot [AAP-819]: validate env at startup; all variables have defaults
 loadConfig();
@@ -29,6 +31,8 @@ function health(req, res) {
 // API routes live under /api; add handlers here.
 function handleApi(req, res, pathname) {
   if (pathname === '/api/health') return health(req, res);
+  // AI-Pilot [AAP-825]: public route, abuse bounded by EVENTS_DAILY_CAP
+  if (pathname === '/api/events') return handleEvents(req, res);
   return sendJson(res, 404, { error: 'Not found' });
 }
 

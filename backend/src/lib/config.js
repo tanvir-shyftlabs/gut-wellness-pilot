@@ -14,6 +14,8 @@ const schema = z.object({
   REPORT_DAILY_CAP: positiveInt(100),
   REPORT_SESSION_CAP: positiveInt(5),
   REPORT_IP_PER_MIN: positiveInt(10),
+  // AI-Pilot [AAP-825]: daily cap on POST /api/events
+  EVENTS_DAILY_CAP: positiveInt(10000),
   CONSENT_RETENTION_MONTHS: positiveInt(12),
   MONGODB_URI: z.string().optional(),
   REDIS_URL: z.string().optional(),
