@@ -11,7 +11,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "next": "14.2.35",
+    "next": "16.5.3",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "lucide-react": "1.84.0",
@@ -29,14 +29,8 @@
     "@types/node": "22.20.8",
     "@types/react": "18.3.33",
     "@types/react-dom": "18.3.7",
-    "eslint": "8.57.1",
-    "eslint-config-next": "14.2.35",
-    "@eslint/eslintrc": "3.3.7",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.3",
     "vitest": "5.1.2"
-  },
-  "overrides": {
-    "@next/eslint-plugin-next": {
-      "glob": "10.5.0"
-    }
   }
 }
