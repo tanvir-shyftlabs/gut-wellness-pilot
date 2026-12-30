@@ -8,7 +8,8 @@ const DAILY_FIELDS = [
   'dur_lt5s', 'dur_5_10s', 'dur_10_20s', 'dur_20_40s', 'dur_gt40s',
 ];
 
-// AI-Pilot [AAP-819]: transactional capped counter on rate_limits/{docId}
+// AI-Pilot [AAP-819, AAP-836]: transactional capped counter on rate_limits/{docId}; a burst on one doc
+// aborts contended transactions with ABORTED, which Firestore retries, so allow more than the default 5 tries
 async function incrementCapped(docId, cap, expireAt) {
   const db = getFirestore();
   const ref = db.collection('rate_limits').doc(docId);
@@ -18,7 +19,7 @@ async function incrementCapped(docId, cap, expireAt) {
     if (count >= cap) return { allowed: false, count };
     tx.set(ref, { count: count + 1, expireAt });
     return { allowed: true, count: count + 1 };
-  });
+  }, { maxAttempts: 15 });
 }
 
 // AI-Pilot [AAP-819]: atomic increment of an allowlisted daily metric
