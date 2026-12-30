@@ -25,7 +25,7 @@ const cfg = { pilotOpen: true, synthetic: false, noticeVersion: '0.1.0-draft', p
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 function mockFetch(config: object, consent: () => Promise<Response> | Response = () => json(201, { receiptId: 'WR-0123456789ABCDEFGHJKMNPQRS' })) {
-  const fetchMock = vi.fn(async (url: string) => (url === '/api/config' ? json(200, config) : consent()));
+  const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => (url === '/api/config' ? json(200, config) : consent()));
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
@@ -37,8 +37,7 @@ const tickBoth = () => {
   fireEvent.click(screen.getByLabelText(/I agree to share/));
 };
 
-let receipt: string | undefined;
-function Probe() { receipt = useSession().consentReceiptId; return null; }
+function Probe() { return <output data-testid="receipt">{useSession().consentReceiptId}</output>; }
 const renderScreen = () => render(<SessionProvider><Consent /><Probe /></SessionProvider>);
 
 describe('Consent', () => {
@@ -82,7 +81,7 @@ describe('Consent', () => {
     release(json(201, { receiptId: 'WR-0123456789ABCDEFGHJKMNPQRS' }));
     await waitFor(() => expect(go).toHaveBeenCalledWith('about-you'));
     expect(consentCalls(f)).toHaveLength(1);
-    expect(receipt).toBe('WR-0123456789ABCDEFGHJKMNPQRS');
+    expect(screen.getByTestId('receipt').textContent).toBe('WR-0123456789ABCDEFGHJKMNPQRS');
     expect(track).toHaveBeenCalledTimes(1);
     expect(track).toHaveBeenCalledWith('consented');
     expect(vi.mocked(track).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(go).mock.invocationCallOrder[0]);
