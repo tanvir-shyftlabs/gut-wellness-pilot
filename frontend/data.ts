@@ -2,8 +2,8 @@ import { Clock, Droplets, Moon, Brain, Footprints, Stethoscope, type LucideIcon 
 
 export const participant = { name: 'Aarav Mehta', age: 34, gender: 'Male', heightCm: 172, weightKg: 74 };
 
-// AI-Pilot [AAP-829]: bmi moved to lib/bmi; re-exported for existing screens
-export { bmi } from '@/lib/bmi';
+// AI-Pilot [AAP-829]: bmi moved to lib/bmi; relative path so root tsx tests resolve it
+export { bmi } from './lib/bmi';
 
 // Asian-Indian cut-offs (WHO Asia-Pacific): orientation only, not a diagnosis.
 export const bmiBands = [
