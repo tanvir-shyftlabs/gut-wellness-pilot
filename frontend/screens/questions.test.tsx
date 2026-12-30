@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { SessionProvider } from '@/lib/session';
+import { useEffect, type ReactNode } from 'react';
+import { SessionProvider, useSession, type Basics } from '@/lib/session';
 import { go } from '@/lib/router';
 import { Questions } from './questions';
 
@@ -18,10 +19,37 @@ beforeAll(() => {
 
 afterEach(() => { cleanup(); vi.mocked(go).mockClear(); });
 
-const renderScreen = () => render(<SessionProvider><Questions /></SessionProvider>);
+// AI-Pilot [AAP-844]: seed basics and diet so the prerequisite guard lets questions render
+const filled: Basics = { age: 30, gender: 'Female', heightCm: 165, weightKg: 60 };
+function Seed({ basics, diet, children }: { basics?: Basics; diet?: boolean; children: ReactNode }) {
+  const { setBasics, setDiet } = useSession();
+  useEffect(() => { if (basics) setBasics(basics); if (diet) setDiet('Vegetarian'); }, [basics, diet, setBasics, setDiet]);
+  return children;
+}
+const renderScreen = () => render(
+  <SessionProvider initialConsentReceiptId="WR-0123456789ABCDEFGHJKMNPQRS"><Seed basics={filled} diet><Questions /></Seed></SessionProvider>,
+);
 const next = () => screen.getByRole('button', { name: /next question|make my report/i });
 
 describe('Questions', () => {
+  // AI-Pilot [AAP-844]: missing prerequisites redirect without showing question content
+  it('redirects to consent without a consent receipt', async () => {
+    const { container } = render(<SessionProvider><Seed basics={filled} diet><Questions /></Seed></SessionProvider>);
+    await waitFor(() => expect(go).toHaveBeenCalledWith('consent'));
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('redirects to about-you with a receipt but no basics or diet', async () => {
+    const receipt = 'WR-0123456789ABCDEFGHJKMNPQRS';
+    const { container, unmount } = render(<SessionProvider initialConsentReceiptId={receipt}><Seed diet><Questions /></Seed></SessionProvider>);
+    await waitFor(() => expect(go).toHaveBeenCalledWith('about-you'));
+    expect(container.innerHTML).toBe('');
+    unmount(); vi.mocked(go).mockClear();
+    render(<SessionProvider initialConsentReceiptId={receipt}><Seed basics={filled}><Questions /></Seed></SessionProvider>);
+    await waitFor(() => expect(go).toHaveBeenCalledWith('about-you'));
+    expect(go).not.toHaveBeenCalledWith('consent');
+  });
+
   it('answers a radio group with arrow keys, named by the heading', async () => {
     renderScreen();
     const group = screen.getByRole('radiogroup', { name: 'When is your largest meal of the day?' });

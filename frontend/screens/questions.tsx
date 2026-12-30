@@ -16,7 +16,11 @@ const NONE_IDS = ['symptom-none', 'condition-none'];
 
 // AI-Pilot [AAP-833]: questions follow session diet via the engine; answers are option IDs in session state
 export function Questions() {
-  const { diet, answers, setAnswers } = useSession();
+  const { consentReceiptId, basics, diet, answers, setAnswers } = useSession();
+  // AI-Pilot [AAP-844]: redirect to the earliest missing step; render nothing meanwhile
+  const missing = !consentReceiptId ? 'consent'
+    : basics.age === null || basics.heightCm === null || basics.weightKg === null || !diet ? 'about-you'
+    : null;
   const questions = visibleQuestions(diet, answers);
   const [pos, setI] = useState(0);
   const [dir, setDir] = useState(1);
@@ -29,6 +33,8 @@ export function Questions() {
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const moved = useRef(false);
   useEffect(() => { if (moved.current) headingRef.current?.focus(); }, [i]);
+  useEffect(() => { if (missing) go(missing); }, [missing]);
+  if (missing) return null;
 
   const choose = (ids: string[]) => setAnswers(setAnswer(diet, answers, q.id, ids));
   const toggle = (o: string) => {
