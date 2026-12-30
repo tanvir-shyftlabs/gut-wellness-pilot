@@ -7,11 +7,22 @@ const { parseAppMode, appModeGuard, listAssets } = require('./lib/app-mode');
 const { handleFeedback } = require('./api/feedback');
 // AI-Pilot [AAP-825]: public funnel-event handler
 const { handleEvents } = require('./api/events');
+// AI-Pilot [AAP-830]: report route and VERTEX_FAKE startup check
+const { handleReport } = require('./api/report');
+const { assertFakeAllowed } = require('./lib/vertex');
 // AI-Pilot [AAP-823]: CSP/HSTS and standard security headers
 const { inlineScriptHashes, applySecurityHeaders } = require('./lib/security-headers');
 
-// AI-Pilot [AAP-819]: validate env at startup; all variables have defaults
-loadConfig();
+// AI-Pilot [AAP-819, AAP-830]: validate env at startup; all variables have defaults
+const config = loadConfig();
+
+// AI-Pilot [AAP-830]: refuse to serve fixtures on Cloud Run outside synthetic mode
+try {
+  assertFakeAllowed(config);
+} catch (err) {
+  log({ severity: 'ERROR', errorCode: err.code });
+  process.exit(1);
+}
 
 const port = Number(process.env.PORT) || 3000;
 const publicDir = path.resolve(__dirname, '..', 'public');
@@ -51,6 +62,8 @@ function handleApi(req, res, pathname) {
   if (pathname === '/api/feedback') return handleFeedback(req, res);
   // AI-Pilot [AAP-825]: public route, abuse bounded by EVENTS_DAILY_CAP
   if (pathname === '/api/events') return handleEvents(req, res);
+  // AI-Pilot [AAP-830]: public route, bounded by the pilot gate
+  if (pathname === '/api/report') return handleReport(req, res);
   return sendJson(res, 404, { error: 'Not found' });
 }
 
