@@ -1,6 +1,6 @@
-// AI-Pilot [AAP-817]: minimal flat ESLint config for CommonJS Node backend
+// AI-Pilot [AAP-817, AAP-830]: minimal flat ESLint config for CommonJS Node backend; skips generated dist/
 export default [
-  { ignores: ['node_modules/**', 'public/**'] },
+  { ignores: ['node_modules/**', 'public/**', 'dist/**'] },
   {
     files: ['**/*.js'],
     languageOptions: {
