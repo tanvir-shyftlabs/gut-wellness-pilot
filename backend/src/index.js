@@ -12,6 +12,8 @@ const { handleReport } = require('./api/report');
 const { assertFakeAllowed } = require('./lib/vertex');
 // AI-Pilot [AAP-831]: IAP-gated study metrics handler
 const { handleStudyMetrics } = require('./api/study-metrics');
+// AI-Pilot [AAP-838]: IAP-gated admin withdrawal handler
+const { handleAdminWithdraw } = require('./api/admin-withdraw');
 // AI-Pilot [AAP-832]: public config and consent handlers
 const { handleConfig } = require('./api/config');
 const { handleConsent } = require('./api/consent');
@@ -74,6 +76,8 @@ function handleApi(req, res, pathname) {
   if (pathname === '/api/consent') return handleConsent(req, res);
   // AI-Pilot [AAP-831]: study-mode only (app-mode guard), IAP-checked in the handler
   if (pathname === '/api/study/metrics') return handleStudyMetrics(req, res);
+  // AI-Pilot [AAP-838]: admin-mode only (app-mode guard), IAP-checked in the handler
+  if (pathname === '/api/admin/consent/withdraw') return handleAdminWithdraw(req, res);
   return sendJson(res, 404, { error: 'Not found' });
 }
 
