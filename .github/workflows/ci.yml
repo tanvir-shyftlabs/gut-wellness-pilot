@@ -93,6 +93,62 @@ jobs:
       - name: Run Vitest against Firestore emulator
         run: npm test
 
+  # AI-Pilot [AAP-840]: run the smoke script against a local server
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: frontend
+      - name: Install backend dependencies
+        run: npm ci
+        working-directory: backend
+      - name: Install root dependencies
+        run: npm ci
+      - name: Install playwright
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.64.1
+          npx playwright install --with-deps chromium
+      - name: Build app
+        run: |
+          npm run build:app
+          npm --prefix backend run build
+      - name: Start Firestore emulator
+        run: |
+          docker run -d --name firestore-emulator -p 8080:8080 \
+            gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators@sha256:a3c59aaecf004bc3f1d17fa32e2603480b443357886350aed6a7089ee9a6f836 \
+            gcloud emulators firestore start --host-port=0.0.0.0:8080
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/ > /dev/null && exit 0
+            sleep 2
+          done
+          docker logs firestore-emulator
+          exit 1
+      - name: Start server and run smoke
+        env:
+          PORT: 8081
+          SYNTHETIC_MODE: "true"
+          VERTEX_FAKE: "true"
+          FIRESTORE_EMULATOR_HOST: localhost:8080
+          GCP_PROJECT: demo-ci
+        run: |
+          # AI-Pilot [AAP-840]: keep server request logs out of the smoke output; print them only on failure
+          node backend/src/index.js > server.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8081/health > /dev/null && break
+            sleep 1
+          done
+          npm run smoke -- http://localhost:8081 --plain-http || { status=$?; echo "--- server log ---"; cat server.log; exit $status; }
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
