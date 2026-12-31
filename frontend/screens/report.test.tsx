@@ -24,19 +24,23 @@ beforeAll(() => {
   window.IntersectionObserver ??= class { observe() {} unobserve() {} disconnect() {} takeRecords() { return []; } } as unknown as typeof IntersectionObserver;
 });
 
+// AI-Pilot [AAP-853]: 7 days x 4 meals; only day 3 dinner is non-vegetarian
+const MEALS = ['Breakfast', 'Lunch', 'Evening snack', 'Dinner'];
+const week = (items = (name: string, day: number) => [`${name} ${day}`, 'Curd']): ReportResponse['dietPlan']['days'] =>
+  Array.from({ length: 7 }, (_, i) => ({
+    day: i + 1,
+    meals: MEALS.map(name => (i === 2 && name === 'Dinner' ? { name, items: ['Grilled fish', 'Rice'], nonVeg: true } : { name, items: items(name, i + 1), nonVeg: false })),
+  }));
+// AI-Pilot [AAP-853]: maximum allowed plan, 5 items of 80 characters per meal
+const maxWeek = () => week((name, day) => Array.from({ length: 5 }, (_, k) => `${name} ${day}.${k} `.padEnd(80, 'x')));
+
 const report: ReportResponse = {
   contentVersion: '0.1.0',
   scores: { meals: 3, hydration: 0, sleep: 2, stress: 0, activity: 0, symptoms: 5 },
   redFlags: [{ id: 'blood-in-stool', text: 'Please see a doctor soon.' }],
   consultText: 'Talk to a doctor about these symptoms.',
   concerns: ['Late dinners slow digestion', 'Low water intake'],
-  dietPlan: {
-    label: 'Light non-vegetarian plan',
-    meals: [
-      { name: 'Breakfast', items: ['Poha', 'Curd'], nonVeg: false },
-      { name: 'Dinner', items: ['Grilled fish', 'Rice'], nonVeg: true },
-    ],
-  },
+  dietPlan: { label: 'Light non-vegetarian plan', days: week() },
   lifestyle: ['Walk for 10 minutes after meals'],
   disclaimer: 'This report cannot diagnose or treat anything.',
 };
@@ -70,12 +74,17 @@ describe('Report', () => {
     expect(screen.queryByText(/Aarav/)).toBeNull();
   });
 
-  it('shows the plan label for the session diet, with its meals', () => {
+  // AI-Pilot [AAP-853]: all 7 days as h3 sections, each with its 4 meals as h4
+  it('shows the plan label for the session diet, with all 7 days and their meals', () => {
     render(<Report />);
     tab('Diet plan');
     expect(screen.getAllByText('Non-vegetarian plan').length).toBeGreaterThan(0);
     expect(screen.getByText('Light non-vegetarian plan')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 3, name: 'Breakfast' })).toBeTruthy();
+    expect(screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7']);
+    const day7 = screen.getByRole('region', { name: 'Day 7' });
+    expect(within(day7).getAllByRole('heading', { level: 4 }).map(h => h.textContent)).toEqual(MEALS);
+    expect(within(day7).getByText('Lunch 7, Curd')).toBeTruthy();
+    expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(28);
     expect(screen.getByText('Grilled fish, Rice')).toBeTruthy();
   });
 
@@ -84,10 +93,21 @@ describe('Report', () => {
     tab('Diet plan');
     const labels = screen.getAllByText('Non-vegetarian');
     expect(labels).toHaveLength(1);
-    const dinner = screen.getByRole('heading', { level: 3, name: 'Dinner' }).parentElement!;
+    const day3 = screen.getByRole('region', { name: 'Day 3' });
+    const dinner = within(day3).getByRole('heading', { level: 4, name: 'Dinner' }).parentElement!;
     expect(within(dinner).getByText('Non-vegetarian')).toBeTruthy();
-    const breakfast = screen.getByRole('heading', { level: 3, name: 'Breakfast' }).parentElement!;
+    const breakfast = within(day3).getByRole('heading', { level: 4, name: 'Breakfast' }).parentElement!;
     expect(within(breakfast).queryByText('Non-vegetarian')).toBeNull();
+  });
+
+  it('renders a maximum-length plan in full, with wrapping item text', () => {
+    session.current = { ...session.current, report: { ...report, dietPlan: { label: 'Max plan', days: maxWeek() } } };
+    render(<Report />);
+    tab('Diet plan');
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(7);
+    expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(28);
+    const items = screen.getByText(maxWeek()[6].meals[0].items.join(', '));
+    expect(items.className).toContain('break-words');
   });
 
   it('renders lifestyle advice and the consult text', () => {

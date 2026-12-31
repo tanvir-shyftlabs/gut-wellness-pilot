@@ -37,7 +37,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.mocked(go).mockClear(); s
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const report = {
   contentVersion: '0.1.0', scores: { meals: 0 }, redFlags: [], concerns: ['c'],
-  dietPlan: { label: 'Vegetarian plan', meals: [{ name: 'Lunch', items: ['Dal'], nonVeg: false }] }, lifestyle: ['l'], disclaimer: 'd',
+  dietPlan: { label: 'Vegetarian plan', days: [{ day: 1, meals: [{ name: 'Lunch', items: ['Dal'], nonVeg: false }] }] }, lifestyle: ['l'], disclaimer: 'd',
 };
 
 function mockFetch(...replies: (() => Promise<Response> | Response)[]) {
