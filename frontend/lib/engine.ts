@@ -36,10 +36,12 @@ export function setOther(diet: Diet | null, answers: Answers, otherText: OtherTe
   return { answers: keep(nextAnswers), otherText: keep(nextOther) };
 }
 
+type ReportValue = string | string[] | { other: string };
+
 // AI-Pilot [AAP-836, AAP-850]: POST /api/report answers; a list only for multi-select questions, { other } when typed
-export function toReportRecord(diet: Diet | null, answers: Answers, otherText: OtherText = {}): Record<string, string | string[] | { other: string }> {
+export function toReportRecord(diet: Diet | null, answers: Answers, otherText: OtherText = {}): Record<string, ReportValue> {
   return Object.fromEntries(
-    visibleQuestions(diet, answers).flatMap(q => {
+    visibleQuestions(diet, answers).flatMap((q): [string, ReportValue][] => {
       const typed = otherText[q.id]?.trim();
       if (typed) return [[q.id, { other: typed }]];
       return answers[q.id]?.length ? [[q.id, q.multi ? answers[q.id] : answers[q.id][0]]] : [];
