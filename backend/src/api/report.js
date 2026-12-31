@@ -16,8 +16,10 @@ const { reserveIpSlot } = require('../lib/ip-limit');
 
 const MAX_ATTEMPTS = 2;
 const optionId = z.string().max(64);
+// AI-Pilot [AAP-850]: participant-typed answer, 1-200 chars after trimming
+const typedAnswer = z.strictObject({ other: z.string().trim().min(1).max(200) });
 
-// AI-Pilot [AAP-830]: strict body; answers are option ids (a list only for multi-select questions)
+// AI-Pilot [AAP-830, AAP-850]: strict body; answers are option ids (a list only for multi-select questions) or { other }
 const bodySchema = z.strictObject({
   sessionId: z.uuid(),
   basics: z.strictObject({
@@ -26,7 +28,7 @@ const bodySchema = z.strictObject({
     bmi: z.number().min(10).max(60),
   }),
   diet: z.enum(dietPreferenceOptions.map((o) => o.id)),
-  answers: z.record(z.string().max(64), z.union([optionId, z.array(optionId).min(1).max(10)])),
+  answers: z.record(z.string().max(64), z.union([optionId, z.array(optionId).min(1).max(10), typedAnswer])),
 });
 
 function reply(res, status, body) {
@@ -43,7 +45,7 @@ async function metric(field) {
   }
 }
 
-// AI-Pilot [AAP-830]: answers must cover exactly the questions shown for this diet branch
+// AI-Pilot [AAP-830, AAP-850]: answers must cover exactly the questions shown; typed answers never reach score()
 function toEntries(answers, diet) {
   const chosen = { ...answers, [dietPreference.id]: diet };
   const picked = (questionId) => [].concat(chosen[questionId] ?? []);
@@ -51,15 +53,20 @@ function toEntries(answers, diet) {
   const keys = Object.keys(answers);
   if (keys.length !== shown.length || !shown.every((q) => Object.prototype.hasOwnProperty.call(answers, q.id))) return null;
   const entries = [];
+  const typed = [];
   for (const q of shown) {
     const value = answers[q.id];
+    if (typeof value === 'object' && !Array.isArray(value)) {
+      typed.push({ questionId: q.id, text: value.other });
+      continue;
+    }
     const ids = Array.isArray(value) ? value : [value];
     if (Array.isArray(value) && !q.multi) return null;
     if (new Set(ids).size !== ids.length) return null;
     if (!ids.every((id) => q.options.some((o) => o.id === id))) return null;
     for (const id of ids) entries.push({ questionId: q.id, optionId: id });
   }
-  return entries;
+  return { entries, typed };
 }
 
 // AI-Pilot [AAP-830, AAP-834, AAP-837, AAP-849]: POST /api/report; 503 -> 429 ip (flag-gated) -> 400 -> score -> 429 slot -> Gemini generate+guard (2 calls max) -> 200 | 502
@@ -94,8 +101,9 @@ async function handleReport(req, res, deps = { generate: gemini.generate }) {
   const parsed = bodySchema.safeParse(body);
   if (!parsed.success) return reply(res, 400, { error: 'invalid_input' });
   const { basics, diet, answers } = parsed.data;
-  const entries = toEntries(answers, diet);
-  if (!entries) return reply(res, 400, { error: 'invalid_input' });
+  const answered = toEntries(answers, diet);
+  if (!answered) return reply(res, 400, { error: 'invalid_input' });
+  const { entries, typed } = answered;
 
   let result;
   try {
@@ -118,7 +126,7 @@ async function handleReport(req, res, deps = { generate: gemini.generate }) {
     ageBand: result.ageBand,
     bmiBand: result.bmiBand,
     diet,
-    answerTexts: idToText(entries),
+    answerTexts: idToText(entries, typed),
     scores: result.scores,
     redFlags: result.redFlags,
   });
