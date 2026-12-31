@@ -111,6 +111,35 @@ export function Download() {
           {/* AI-Pilot [AAP-852, AAP-853]: summary counts the report sections; plan length from days */}
           {`Preview of your PDF: ${diet.toLowerCase()} ${report.dietPlan.days.length}-day diet plan, ${scores.length} topic scores, ${report.concerns.length} things to look at first, ${report.lifestyle.length} lifestyle tips, with safety notes and the disclaimer.`}
         </p>
+        {/* AI-Pilot [AAP-854]: same section order as the PDF: doctor, scores, concerns, diet, lifestyle, disclaimer */}
+        {(report.redFlags.length > 0 || report.consultText) && (
+          <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+            {report.redFlags.map(f => <p key={f.id} className="text-destructive">{f.text}</p>)}
+            {report.consultText && <p>{report.consultText}</p>}
+          </div>
+        )}
+        {/* AI-Pilot [AAP-852]: same scores, concerns and lifestyle sections as the PDF, text labels only */}
+        {scores.length > 0 && (
+          <div className="flex flex-col gap-2 border-t border-border pt-3">
+            <h3 className="text-sm font-semibold">Scores by topic</h3>
+            <ul className="flex flex-col gap-2 text-sm">
+              {scores.map(t => (
+                <li key={t.id} className="flex flex-wrap gap-x-3 break-words">
+                  <span className="font-medium">{t.label}</span>
+                  <span className="text-muted-foreground">{t.level}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {report.concerns.length > 0 && (
+          <div className="flex flex-col gap-2 border-t border-border pt-3">
+            <h3 className="text-sm font-semibold">Things to look at first</h3>
+            <ul className="flex flex-col gap-2 text-sm">
+              {report.concerns.map((c, i) => <li key={i} className="break-words">{c}</li>)}
+            </ul>
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold">Diet plan</h2>
           <DietTag diet={diet} />
@@ -140,28 +169,6 @@ export function Download() {
             </li>
           ))}
         </ol>
-        {/* AI-Pilot [AAP-852]: same scores, concerns and lifestyle sections as the PDF, text labels only */}
-        {scores.length > 0 && (
-          <div className="flex flex-col gap-2 border-t border-border pt-3">
-            <h3 className="text-sm font-semibold">Scores by topic</h3>
-            <ul className="flex flex-col gap-2 text-sm">
-              {scores.map(t => (
-                <li key={t.id} className="flex flex-wrap gap-x-3 break-words">
-                  <span className="font-medium">{t.label}</span>
-                  <span className="text-muted-foreground">{t.level}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {report.concerns.length > 0 && (
-          <div className="flex flex-col gap-2 border-t border-border pt-3">
-            <h3 className="text-sm font-semibold">Things to look at first</h3>
-            <ul className="flex flex-col gap-2 text-sm">
-              {report.concerns.map((c, i) => <li key={i} className="break-words">{c}</li>)}
-            </ul>
-          </div>
-        )}
         {report.lifestyle.length > 0 && (
           <div className="flex flex-col gap-2 border-t border-border pt-3">
             <h3 className="text-sm font-semibold">Lifestyle</h3>
@@ -171,8 +178,6 @@ export function Download() {
           </div>
         )}
         <div className="flex flex-col gap-2 border-t border-border pt-3 text-sm text-muted-foreground">
-          {report.redFlags.map(f => <p key={f.id} className="text-destructive">{f.text}</p>)}
-          {report.consultText && <p>{report.consultText}</p>}
           <p>{report.disclaimer}</p>
         </div>
       </section>

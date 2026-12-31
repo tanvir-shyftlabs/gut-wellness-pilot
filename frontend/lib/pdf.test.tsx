@@ -3,7 +3,8 @@
 import { isValidElement, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { ReportResponse } from './report';
-import { PlanDocument, buildPlanBlob, pdfFileName, type PlanPdfData } from './pdf';
+import { PlanDocument, buildPlanBlob, pairs, pdfFileName, s as styles, type PlanPdfData } from './pdf';
+import { concernLevel } from './scoreLabels';
 
 // AI-Pilot [AAP-853]: 7 days x 4 meals; only day 3 dinner is non-vegetarian
 const MEALS = ['Breakfast', 'Lunch', 'Evening snack', 'Dinner'];
@@ -30,7 +31,8 @@ const base: PlanPdfData = { report, receiptId: 'WR-0123456789ABCDEFGHJKMNPQRS', 
 function strings(node: ReactNode): string[] {
   if (typeof node === 'string' || typeof node === 'number') return [String(node)];
   if (Array.isArray(node)) return node.flatMap(strings);
-  if (isValidElement<{ children?: ReactNode }>(node)) return strings(node.props.children);
+  // AI-Pilot [AAP-854]: expand plain function components such as the list cards
+  if (isValidElement<{ children?: ReactNode }>(node)) return typeof node.type === 'function' ? strings((node.type as (p: object) => ReactNode)(node.props)) : strings(node.props.children);
   return [];
 }
 const text = (d: PlanPdfData) => strings(PlanDocument(d)).join('\n');
@@ -46,29 +48,71 @@ describe('PlanDocument', () => {
 
   it('contains the plan label, meals, non-veg text mark, red flags, consult text and disclaimer', () => {
     const t = text(base);
-    for (const s of [report.dietPlan.label, 'Grilled fish, Rice', 'Non-vegetarian', report.redFlags[0].text, report.consultText!, report.disclaimer]) {
+    for (const s of [report.dietPlan.label, 'Grilled fish', 'Non-veg', report.redFlags[0].text, report.consultText!, report.disclaimer]) {
       expect(t).toContain(s);
     }
-    expect(t.match(/Non-vegetarian$/gm)).toHaveLength(1);
+    expect(t.match(/^Non-veg$/gm)).toHaveLength(1);
+    expect(t).toContain('Non-veg = contains meat, fish or egg');
   });
 
-  // AI-Pilot [AAP-853]: 7 day headings kept with their meals, 28 unsplittable meals
-  it('has 7 day headings with minPresenceAhead and 28 meals that never split', () => {
+  // AI-Pilot [AAP-854]: element walker for structure checks
+  const collect = (doc: ReactNode) => {
     const els: { type: unknown; props: Record<string, unknown> }[] = [];
     const walk = (node: ReactNode) => {
       if (Array.isArray(node)) return node.forEach(walk);
       if (!isValidElement<Record<string, unknown>>(node)) return;
+      if (typeof node.type === 'function') return walk((node.type as (p: object) => ReactNode)(node.props));
       els.push(node as never);
       walk(node.props.children as ReactNode);
     };
-    walk(PlanDocument({ ...base, report: { ...report, dietPlan: { label: 'Max plan', days: maxWeek() } } }));
-    const heads = els.filter(e => typeof e.props.children === 'string' && /^Day \d$/.test(e.props.children));
-    expect(heads.map(e => e.props.children)).toEqual(['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7']);
-    heads.forEach(e => expect(e.props.minPresenceAhead).toBeGreaterThan(0));
-    expect(els.filter(e => e.props.wrap === false)).toHaveLength(28);
-    const t = text({ ...base, report: { ...report, dietPlan: { label: 'Max plan', days: maxWeek() } } });
-    expect(t.match(/Non-vegetarian$/gm)).toHaveLength(1);
-    expect(t).toContain(maxWeek()[6].meals[3].items.join(', '));
+    walk(doc);
+    return els;
+  };
+
+  // AI-Pilot [AAP-854]: all 28 meals under the right day and meal; 7 unsplittable day rows
+  it('shows all 28 meals under the right day and meal, in 7 unsplittable rows', () => {
+    const doc = PlanDocument({ ...base, report: { ...report, dietPlan: { label: 'Max plan', days: maxWeek() } } });
+    const els = collect(doc);
+    const rows = els.filter(e => strings(e.props.children as ReactNode).some(x => /^Day \d$/.test(x)) && e.props.wrap === false);
+    expect(rows).toHaveLength(7);
+    maxWeek().forEach((d, i) => {
+      const cells = (rows[i].props.children as ReactNode[]).slice(1).flat() as ReactNode[];
+      expect(strings(rows[i].props.children as ReactNode)[0]).toBe(`Day ${d.day}`);
+      expect(cells).toHaveLength(4);
+      d.meals.forEach((m, k) => expect(strings(cells[k]).filter(x => x !== 'Non-veg')).toEqual(m.items));
+    });
+    expect(MEALS).toEqual(['Breakfast', 'Lunch', 'Evening snack', 'Dinner']);
+    expect(text(base)).toMatch(/Breakfast\nLunch\nEvening snack\nDinner/);
+  });
+
+  it('has no Non-veg badge for a vegetarian plan', () => {
+    const veg = week().map(d => ({ ...d, meals: d.meals.map(m => ({ ...m, nonVeg: false })) }));
+    expect(text({ ...base, report: { ...report, dietPlan: { label: 'Veg', days: veg } } }).match(/^Non-veg$/gm)).toBeNull();
+  });
+
+  it('shows each topic with its concern level text', () => {
+    const t = text(base);
+    for (const [id, label] of [['meals', 'Meal timings'], ['hydration', 'Hydration'], ['sleep', 'Sleep']] as const) {
+      const at = t.indexOf(label);
+      expect(at).toBeGreaterThan(-1);
+      expect(t.slice(at).split('\n')[1]).toBe(concernLevel(report.scores[id]!));
+    }
+  });
+
+  it('has a fixed footer with a Page X of Y render function', () => {
+    const f = collect(PlanDocument(base)).find(e => typeof e.props.render === 'function')!;
+    expect(f.props.fixed).toBe(true);
+    expect((f.props.render as (a: object) => string)({ pageNumber: 2, totalPages: 3 })).toBe('Page 2 of 3');
+  });
+
+  it('uses no font size below 9 and every text/background pair has contrast of at least 4.5', () => {
+    for (const st of Object.values(styles) as { fontSize?: number }[]) if (st.fontSize !== undefined) expect(st.fontSize).toBeGreaterThanOrEqual(9);
+    const lum = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+    for (const [fg, bg] of pairs) expect(ratio(fg, bg), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
   });
 
   it('shows the synthetic line without a receipt, and drops the email line without an email', () => {
@@ -86,8 +130,10 @@ describe('PlanDocument', () => {
       at.forEach(i => expect(i).toBeGreaterThan(-1));
       expect([...at].sort((a, b) => a - b)).toEqual(at);
     };
-    order(['Diet plan', 'Day 1', 'Day 7', 'Scores by topic', 'Meal timings: Worth attention', 'Hydration: Some concern', 'Sleep: No concern',
-      'Things to look at first', ...report.concerns, 'Lifestyle', ...report.lifestyle, 'When to see a doctor']);
+    order(['Your gut wellness plan', 'When to see a doctor', 'Scores by topic', 'Things to look at first', ...report.concerns, 'Diet plan', 'Day 1', 'Day 7',
+      'Lifestyle', ...report.lifestyle, 'Wellness guidance, not medical advice']);
+    const noDoc = text({ ...base, report: { ...report, redFlags: [], consultText: undefined } });
+    expect(noDoc).not.toContain('When to see a doctor');
   });
 
   it('omits empty score, concern and lifestyle sections', () => {

@@ -111,8 +111,9 @@ describe('Download', () => {
     await ready();
     const preview = screen.getByRole('region', { name: 'Report in the PDF' });
     const t = preview.textContent!;
-    const at = ['Scores by topic', 'Meal timings', 'Worth attention', 'Hydration', 'Some concern', 'Sleep', 'No concern',
-      'Things to look at first', ...report.concerns, 'Lifestyle', ...report.lifestyle, report.disclaimer].map(x => t.indexOf(x));
+    // AI-Pilot [AAP-854]: PDF order: doctor block, scores, concerns, diet plan, lifestyle, disclaimer
+    const at = [report.consultText!, 'Scores by topic', 'Meal timings', 'Worth attention', 'Hydration', 'Some concern', 'Sleep', 'No concern',
+      'Things to look at first', ...report.concerns, 'Diet plan', 'Day 1', 'Day 7', 'Lifestyle', ...report.lifestyle, report.disclaimer].map(x => t.indexOf(x));
     at.forEach(i => expect(i).toBeGreaterThan(-1));
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     for (const h of ['Scores by topic', 'Things to look at first', 'Lifestyle']) expect(screen.getByRole('heading', { level: 3, name: h })).toBeTruthy();
