@@ -29,10 +29,10 @@ beforeAll(() => {
 
 const report: ReportResponse = {
   contentVersion: '0.1.0',
-  scores: { meals: 3 },
+  scores: { meals: 3, sleep: 0, hydration: 1 },
   redFlags: [{ id: 'blood-in-stool', text: 'Please see a doctor soon.' }],
   consultText: 'Talk to a doctor about these symptoms.',
-  concerns: ['Late dinners slow digestion'],
+  concerns: ['Late dinners slow digestion', 'Low water intake'],
   dietPlan: {
     label: 'Light non-vegetarian plan',
     meals: [
@@ -40,7 +40,7 @@ const report: ReportResponse = {
       { name: 'Dinner', items: ['Grilled fish', 'Rice'], nonVeg: true },
     ],
   },
-  lifestyle: ['Walk for 10 minutes after meals'],
+  lifestyle: ['Walk for 10 minutes after meals', 'Sleep by 11 pm'],
   disclaimer: 'This report cannot diagnose or treat anything.',
 };
 const config = { pilotOpen: true, synthetic: false, noticeVersion: 'v1', privacyContactEmail: 'privacy@example.org' };
@@ -81,11 +81,33 @@ describe('Download', () => {
     expect(screen.getByText('privacy@example.org')).toBeTruthy();
     expect(screen.getByText(/24 hours.*72 hours/)).toBeTruthy();
     expect(screen.getByText('gut-wellness-plan-2026-12-30.pdf')).toBeTruthy();
-    const preview = screen.getByRole('region', { name: 'Diet plan in the PDF' });
+    const preview = screen.getByRole('region', { name: 'Report in the PDF' });
     expect(document.getElementById(preview.getAttribute('aria-describedby')!)?.textContent).toMatch(/non-vegetarian diet plan, 2 meals/);
     expect(screen.getByText(report.disclaimer)).toBeTruthy();
     expect(screen.getByText(report.consultText!)).toBeTruthy();
     expect(screen.getAllByText('Non-vegetarian')).toHaveLength(1);
+  });
+
+  // AI-Pilot [AAP-852]: preview mirrors the PDF's scores, concerns and lifestyle, and the summary counts them
+  it('previews scores by topic, things to look at first and lifestyle in order, and summarises them', async () => {
+    render(<Download />);
+    await ready();
+    const preview = screen.getByRole('region', { name: 'Report in the PDF' });
+    const t = preview.textContent!;
+    const at = ['Scores by topic', 'Meal timings', 'Worth attention', 'Hydration', 'Some concern', 'Sleep', 'No concern',
+      'Things to look at first', ...report.concerns, 'Lifestyle', ...report.lifestyle, report.disclaimer].map(x => t.indexOf(x));
+    at.forEach(i => expect(i).toBeGreaterThan(-1));
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    for (const h of ['Scores by topic', 'Things to look at first', 'Lifestyle']) expect(screen.getByRole('heading', { level: 3, name: h })).toBeTruthy();
+    expect(document.getElementById(preview.getAttribute('aria-describedby')!)?.textContent).toBe(
+      'Preview of your PDF: non-vegetarian diet plan, 2 meals, 3 topic scores, 2 things to look at first, 2 lifestyle tips, with safety notes and the disclaimer.');
+  });
+
+  it('omits empty score, concern and lifestyle sections from the preview', async () => {
+    session.current = { ...session.current, report: { ...report, scores: {}, concerns: [], lifestyle: [] } };
+    render(<Download />);
+    await ready();
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
   });
 
   it('builds locally, saves, tracks once and makes no request beyond config', async () => {
