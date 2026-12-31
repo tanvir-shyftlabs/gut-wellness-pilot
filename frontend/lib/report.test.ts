@@ -41,6 +41,14 @@ describe('toReportBody', () => {
     expect(answers).not.toHaveProperty('nonveg-cooking-method');
   });
 
+  // AI-Pilot [AAP-850]: typed answers go as { other }; blank text is not sent
+  it('sends a typed answer as { other } and drops blank typed text', () => {
+    const rest = Object.fromEntries(Object.entries(vegAnswers).filter(([id]) => id !== 'water-intake' && id !== 'sleep-hours'));
+    const { answers } = toReportBody({ sessionId, basics, diet: 'Vegetarian', answers: rest, otherText: { 'water-intake': ' 3 glasses ', 'sleep-hours': ' ' } })!;
+    expect(answers['water-intake']).toEqual({ other: '3 glasses' });
+    expect(answers).not.toHaveProperty('sleep-hours');
+  });
+
   it('returns null when the session is incomplete', () => {
     expect(toReportBody({ sessionId, basics, diet: null, answers: vegAnswers })).toBeNull();
     expect(toReportBody({ sessionId, basics: { ...basics, age: null }, diet: 'Vegetarian', answers: vegAnswers })).toBeNull();
