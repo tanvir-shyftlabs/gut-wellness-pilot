@@ -15,6 +15,8 @@ import { Tooltip } from '@/components/aceternity/tooltip-card';
 import { BodyScene } from './three-d';
 import { DietTag, Page } from './shared';
 import { bmiBand, topics } from '@/data';
+// AI-Pilot [AAP-852]: score labels shared with the PDF
+import { concernLevel, concernShare } from '@/lib/scoreLabels';
 
 const ease = [0.16, 1, 0.3, 1] as const;
 
@@ -33,12 +35,6 @@ function Reveal({ children, delay = 0, className }: { children: ReactNode; delay
     </motion.div>
   );
 }
-
-// AI-Pilot [AAP-836]: API scores are raw concern points per topic (positive = more concern), not 0-100
-// ponytail: one display ceiling for every topic; switch to per-topic maxima once clinical review fixes the weights
-const SCORE_MAX = 6;
-const concernShare = (score: number) => Math.min(Math.max(score / SCORE_MAX, 0), 1);
-const concernLevel = (score: number) => (score <= 0 ? 'No concern' : score <= 2 ? 'Some concern' : 'Worth attention');
 
 const C = 120;
 const R = 88;

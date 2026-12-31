@@ -1,5 +1,6 @@
 import { Document, Page, StyleSheet, Text, View, pdf } from '@react-pdf/renderer';
 import type { ReportResponse } from './report';
+import { scoredTopics } from './scoreLabels';
 
 // AI-Pilot [AAP-841]: client-only PDF of the plan, receipt ID and withdrawal steps; load with import('@/lib/pdf')
 export type PlanPdfData = { report: ReportResponse; receiptId: string | null; synthetic: boolean; privacyEmail: string | null };
@@ -19,6 +20,7 @@ const s = StyleSheet.create({
   page: { paddingTop: 40, paddingHorizontal: 40, paddingBottom: 96, fontFamily: 'Helvetica', fontSize: 11, color: ink },
   h1: { fontFamily: 'Helvetica-Bold', fontSize: 20, marginBottom: 6 },
   h2: { fontFamily: 'Helvetica-Bold', fontSize: 13, marginTop: 16, marginBottom: 6 },
+  item: { marginBottom: 4 },
   label: { color: muted, marginBottom: 8 },
   meal: { marginBottom: 8 },
   mealHead: { flexDirection: 'row', alignItems: 'center' },
@@ -33,6 +35,7 @@ const s = StyleSheet.create({
 
 // AI-Pilot [AAP-841]: primitives only, so the element tree can be inspected without rendering
 export function PlanDocument({ report, receiptId, synthetic, privacyEmail }: PlanPdfData) {
+  const scores = scoredTopics(report.scores);
   return (
     <Document title="Gut wellness plan" author="Gut wellness pilot">
       <Page size="A4" style={s.page}>
@@ -53,6 +56,13 @@ export function PlanDocument({ report, receiptId, synthetic, privacyEmail }: Pla
             <Text style={s.items}>{m.items.join(', ')}</Text>
           </View>
         ))}
+        {/* AI-Pilot [AAP-852]: scores as text labels, concerns and lifestyle in order; long items may split across pages */}
+        {scores.length > 0 && <Text style={s.h2} minPresenceAhead={40}>Scores by topic</Text>}
+        {scores.map(t => <Text key={t.id} style={s.item}>{`${t.label}: ${t.level}`}</Text>)}
+        {report.concerns.length > 0 && <Text style={s.h2} minPresenceAhead={40}>Things to look at first</Text>}
+        {report.concerns.map((c, i) => <Text key={i} style={s.item}>{c}</Text>)}
+        {report.lifestyle.length > 0 && <Text style={s.h2} minPresenceAhead={40}>Lifestyle</Text>}
+        {report.lifestyle.map((l, i) => <Text key={i} style={s.item}>{l}</Text>)}
         {(report.redFlags.length > 0 || report.consultText) && <Text style={s.h2}>When to see a doctor</Text>}
         {report.redFlags.map(f => <Text key={f.id} style={s.flag}>{f.text}</Text>)}
         {report.consultText && <Text style={s.body}>{report.consultText}</Text>}
