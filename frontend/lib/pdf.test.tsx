@@ -7,10 +7,10 @@ import { PlanDocument, buildPlanBlob, pdfFileName, type PlanPdfData } from './pd
 
 const report: ReportResponse = {
   contentVersion: '0.1.0',
-  scores: { meals: 3 },
+  scores: { meals: 3, sleep: 0, hydration: 1 },
   redFlags: [{ id: 'blood-in-stool', text: 'Please see a doctor soon.' }],
   consultText: 'Talk to a doctor about these symptoms.',
-  concerns: ['Late dinners slow digestion'],
+  concerns: ['Late dinners slow digestion', 'Low water intake'],
   dietPlan: {
     label: 'Light non-vegetarian plan',
     meals: [
@@ -18,7 +18,7 @@ const report: ReportResponse = {
       { name: 'Dinner', items: ['Grilled fish', 'Rice'], nonVeg: true },
     ],
   },
-  lifestyle: ['Walk for 10 minutes after meals'],
+  lifestyle: ['Walk for 10 minutes after meals', 'Sleep by 11 pm'],
   disclaimer: 'This report cannot diagnose or treat anything.',
 };
 const base: PlanPdfData = { report, receiptId: 'WR-0123456789ABCDEFGHJKMNPQRS', synthetic: false, privacyEmail: 'privacy@example.org' };
@@ -53,6 +53,38 @@ describe('PlanDocument', () => {
     expect(t).toContain('Synthetic session — no receipt');
     expect(t).not.toContain('Email');
     expect(t).toContain('72 hours');
+  });
+
+  // AI-Pilot [AAP-852]: scores with text labels, concerns and lifestyle in order, before the safety section
+  it('contains scores by topic, things to look at first and lifestyle, in order', () => {
+    const t = text(base);
+    const order = (xs: string[]) => {
+      const at = xs.map(x => t.indexOf(x));
+      at.forEach(i => expect(i).toBeGreaterThan(-1));
+      expect([...at].sort((a, b) => a - b)).toEqual(at);
+    };
+    order(['Diet plan', 'Scores by topic', 'Meal timings: Worth attention', 'Hydration: Some concern', 'Sleep: No concern',
+      'Things to look at first', ...report.concerns, 'Lifestyle', ...report.lifestyle, 'When to see a doctor']);
+  });
+
+  it('omits empty score, concern and lifestyle sections', () => {
+    const t = text({ ...base, report: { ...report, scores: {}, concerns: [], lifestyle: [] } });
+    for (const h of ['Scores by topic', 'Things to look at first', 'Lifestyle']) expect(t).not.toContain(h);
+  });
+
+  it('flows a maximum-length report onto more than one page', async () => {
+    const long = (c: string, n: number) => c.repeat(n);
+    const max: ReportResponse = {
+      ...report,
+      scores: { meals: 3, hydration: 1, sleep: 0, stress: 4, activity: 2, symptoms: 6 },
+      concerns: Array.from({ length: 5 }, (_, i) => `${i} ${long('concern ', 25)}`.slice(0, 200)),
+      lifestyle: Array.from({ length: 6 }, (_, i) => `${i} ${long('lifestyle ', 20)}`.slice(0, 200)),
+      dietPlan: { label: 'Max plan', meals: Array.from({ length: 6 }, (_, i) => ({ name: `Meal ${i}`, items: Array.from({ length: 8 }, () => long('food ', 16)), nonVeg: i % 2 === 0 })) },
+    };
+    const blob = await buildPlanBlob({ ...base, report: max });
+    expect(blob.type).toBe('application/pdf');
+    const raw = Buffer.from(await blob.arrayBuffer()).toString('latin1');
+    expect((raw.match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBeGreaterThanOrEqual(2);
   });
 
   it('builds a PDF blob with built-in fonts', async () => {
