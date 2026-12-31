@@ -8,6 +8,7 @@ import { getConfig, type PilotConfig } from '@/lib/consent';
 import type * as PdfModule from '@/lib/pdf';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/misc';
+import { scoredTopics } from '@/lib/scoreLabels';
 import { DietTag, Page } from './shared';
 
 // AI-Pilot [AAP-841]: real build state; config loads once on mount so build and save make no request
@@ -51,6 +52,7 @@ export function Download() {
   const done = phase === 'done';
   const receipt = consentReceiptId ?? (config?.synthetic ? 'Synthetic session — no receipt' : '');
   const summaryId = 'pdf-preview-summary';
+  const scores = scoredTopics(report.scores);
 
   // AI-Pilot [AAP-841]: build locally, save via a temporary link, one build per tap
   const save = async () => {
@@ -104,9 +106,10 @@ export function Download() {
         </div>
       </div>
 
-      <section tabIndex={0} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Diet plan in the PDF" aria-describedby={summaryId}>
+      <section tabIndex={0} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Report in the PDF" aria-describedby={summaryId}>
         <p id={summaryId} className="sr-only">
-          {`Preview of your PDF: ${diet.toLowerCase()} diet plan, ${report.dietPlan.meals.length} meals, with safety notes and the disclaimer.`}
+          {/* AI-Pilot [AAP-852]: summary counts the new report sections */}
+          {`Preview of your PDF: ${diet.toLowerCase()} diet plan, ${report.dietPlan.meals.length} meals, ${scores.length} topic scores, ${report.concerns.length} things to look at first, ${report.lifestyle.length} lifestyle tips, with safety notes and the disclaimer.`}
         </p>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold">Diet plan</h2>
@@ -129,6 +132,36 @@ export function Download() {
             </li>
           ))}
         </ul>
+        {/* AI-Pilot [AAP-852]: same scores, concerns and lifestyle sections as the PDF, text labels only */}
+        {scores.length > 0 && (
+          <div className="flex flex-col gap-2 border-t border-border pt-3">
+            <h3 className="text-sm font-semibold">Scores by topic</h3>
+            <ul className="flex flex-col gap-2 text-sm">
+              {scores.map(t => (
+                <li key={t.id} className="flex flex-wrap gap-x-3 break-words">
+                  <span className="font-medium">{t.label}</span>
+                  <span className="text-muted-foreground">{t.level}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {report.concerns.length > 0 && (
+          <div className="flex flex-col gap-2 border-t border-border pt-3">
+            <h3 className="text-sm font-semibold">Things to look at first</h3>
+            <ul className="flex flex-col gap-2 text-sm">
+              {report.concerns.map((c, i) => <li key={i} className="break-words">{c}</li>)}
+            </ul>
+          </div>
+        )}
+        {report.lifestyle.length > 0 && (
+          <div className="flex flex-col gap-2 border-t border-border pt-3">
+            <h3 className="text-sm font-semibold">Lifestyle</h3>
+            <ul className="flex flex-col gap-2 text-sm">
+              {report.lifestyle.map((l, i) => <li key={i} className="break-words">{l}</li>)}
+            </ul>
+          </div>
+        )}
         <div className="flex flex-col gap-2 border-t border-border pt-3 text-sm text-muted-foreground">
           {report.redFlags.map(f => <p key={f.id} className="text-destructive">{f.text}</p>)}
           {report.consultText && <p>{report.consultText}</p>}
