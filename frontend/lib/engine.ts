@@ -18,12 +18,34 @@ export function setAnswer(diet: Diet | null, answers: Answers, questionId: strin
   return Object.fromEntries(Object.entries(next).filter(([id]) => visible.has(id)));
 }
 
-// AI-Pilot [AAP-836]: POST /api/report answers; a list only for multi-select questions
-export function toReportRecord(diet: Diet | null, answers: Answers): Record<string, string | string[]> {
+// AI-Pilot [AAP-850]: typed "Other" text per question ID; a key means Other is on, '' means not typed yet
+export type OtherText = Record<string, string>;
+export const OTHER_MAX = 200;
+
+// AI-Pilot [AAP-850]: Other and options are exclusive; text null switches Other off
+export function setOther(diet: Diet | null, answers: Answers, otherText: OtherText, questionId: string, text: string | null): { answers: Answers; otherText: OtherText } {
+  const nextAnswers = { ...answers };
+  const nextOther = { ...otherText };
+  if (text === null) delete nextOther[questionId];
+  else {
+    delete nextAnswers[questionId];
+    nextOther[questionId] = text;
+  }
+  const visible = new Set(visibleQuestions(diet, nextAnswers).map(q => q.id));
+  const keep = <T,>(m: Record<string, T>) => Object.fromEntries(Object.entries(m).filter(([id]) => visible.has(id)));
+  return { answers: keep(nextAnswers), otherText: keep(nextOther) };
+}
+
+type ReportValue = string | string[] | { other: string };
+
+// AI-Pilot [AAP-836, AAP-850]: POST /api/report answers; a list only for multi-select questions, { other } when typed
+export function toReportRecord(diet: Diet | null, answers: Answers, otherText: OtherText = {}): Record<string, ReportValue> {
   return Object.fromEntries(
-    visibleQuestions(diet, answers)
-      .filter(q => answers[q.id]?.length)
-      .map(q => [q.id, q.multi ? answers[q.id] : answers[q.id][0]]),
+    visibleQuestions(diet, answers).flatMap((q): [string, ReportValue][] => {
+      const typed = otherText[q.id]?.trim();
+      if (typed) return [[q.id, { other: typed }]];
+      return answers[q.id]?.length ? [[q.id, q.multi ? answers[q.id] : answers[q.id][0]]] : [];
+    }),
   );
 }
 

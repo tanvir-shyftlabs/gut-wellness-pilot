@@ -55,7 +55,7 @@ beforeEach(() => {
     diet: 'Non-vegetarian',
     answers: {},
     report,
-    setConsentReceiptId: vi.fn(), setBasics: vi.fn(), setDiet: vi.fn(), setAnswers: vi.fn(), reset: vi.fn(), setReport: vi.fn(),
+    setConsentReceiptId: vi.fn(), setBasics: vi.fn(), setDiet: vi.fn(), setAnswers: vi.fn(), otherText: {}, setOtherText: vi.fn(), reset: vi.fn(), setReport: vi.fn(),
   };
   fetchMock.mockReset().mockImplementation(() => ok(config));
   vi.stubGlobal('fetch', fetchMock);
