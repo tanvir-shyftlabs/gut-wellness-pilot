@@ -1,4 +1,5 @@
 const { GoogleGenAI, Type, ThinkingLevel } = require('@google/genai');
+const { MEAL_NAMES } = require('./report-guard');
 
 // AI-Pilot [AAP-849, AAP-853]: per-call limit for a full week; 2 calls (120 s) stay under Cloud Run's 300 s default
 const REQUEST_TIMEOUT_MS = 60000;
@@ -27,7 +28,8 @@ const responseSchema = {
                 type: Type.ARRAY,
                 items: {
                   type: Type.OBJECT,
-                  properties: { name: str, items: strList, nonVeg: { type: Type.BOOLEAN } },
+                  // AI-Pilot [AAP-853]: meal name limited to the four fixed meals
+                  properties: { name: { type: Type.STRING, format: 'enum', enum: MEAL_NAMES }, items: strList, nonVeg: { type: Type.BOOLEAN } },
                   required: ['name', 'items', 'nonVeg'],
                 },
               },

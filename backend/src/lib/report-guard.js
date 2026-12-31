@@ -16,7 +16,7 @@ const MEAL_NAMES = ['Breakfast', 'Lunch', 'Evening snack', 'Dinner'];
 // AI-Pilot [AAP-853]: one meal with 1 to 5 items
 const mealSchema = z.strictObject({ name: plain(60), items: z.array(plain(80)).min(1).max(5), nonVeg: z.boolean() });
 
-// AI-Pilot [AAP-830, AAP-853]: strict model-output shape with UI length caps; 7 days numbered 1-7, 4 meals in fixed order
+// AI-Pilot [AAP-830, AAP-853]: strict model-output shape with UI length caps; 7 days numbered 1-7, 4 meals in fixed order (name case-insensitive, trimmed)
 const outputSchema = z.strictObject({
   concerns: z.array(plain(200)).min(1).max(5),
   dietPlan: z
@@ -28,10 +28,12 @@ const outputSchema = z.strictObject({
       plan.days.forEach((d, i) => {
         if (d.day !== i + 1) ctx.addIssue({ code: 'custom', path: ['days', i, 'day'], message: `expected day ${i + 1}` });
         d.meals.forEach((m, j) => {
-          if (m.name !== MEAL_NAMES[j]) ctx.addIssue({ code: 'custom', path: ['days', i, 'meals', j, 'name'], message: `expected ${MEAL_NAMES[j]}` });
+          if (m.name.toLowerCase() !== MEAL_NAMES[j].toLowerCase()) ctx.addIssue({ code: 'custom', path: ['days', i, 'meals', j, 'name'], message: `expected ${MEAL_NAMES[j]}` });
         });
       });
-    }),
+    })
+    // AI-Pilot [AAP-853]: names already matched ignoring case and spaces; return the standard name
+    .transform((plan) => ({ ...plan, days: plan.days.map((d) => ({ ...d, meals: d.meals.map((m, j) => ({ ...m, name: MEAL_NAMES[j] ?? m.name })) })) })),
   lifestyle: z.array(plain(200)).min(1).max(6),
 });
 

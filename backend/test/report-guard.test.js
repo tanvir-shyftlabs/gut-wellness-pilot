@@ -80,6 +80,18 @@ test('schema rejects a missing, extra, renamed or out-of-order meal', () => {
   assert.ok(!ok(edit((m) => ([m[0], m[1]] = [m[1], m[0]]))));
 });
 
+// AI-Pilot [AAP-853]: meal names match ignoring case and surrounding spaces, standard name returned
+test('meal names match ignoring case and spaces, and come back in standard form', () => {
+  const days = week();
+  days[2].meals[2].name = 'Evening Snack';
+  days[4].meals[0].name = '  breakfast ';
+  const res = outputSchema.safeParse(withDays(days));
+  assert.ok(res.success);
+  assert.strictEqual(res.data.dietPlan.days[2].meals[2].name, 'Evening snack');
+  assert.strictEqual(res.data.dietPlan.days[4].meals[0].name, 'Breakfast');
+  assert.strictEqual(checkDiet(res.data, 'vegetarian').dietPlan.days[2].meals[2].name, 'Evening snack');
+});
+
 test('schema rejects a meal with 0 or 6 items', () => {
   assert.ok(!ok(plan([])));
   assert.ok(!ok(plan(Array(6).fill('Dal'))));

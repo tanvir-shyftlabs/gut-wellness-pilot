@@ -181,4 +181,5 @@ test('responseSchema dietPlan is days of meals', () => {
   assert.deepStrictEqual(day.required, ['day', 'meals']);
   assert.strictEqual(day.properties.day.type, 'INTEGER');
   assert.deepStrictEqual(day.properties.meals.items.required, ['name', 'items', 'nonVeg']);
+  assert.deepStrictEqual(day.properties.meals.items.properties.name.enum, ['Breakfast', 'Lunch', 'Evening snack', 'Dinner']);
 });
