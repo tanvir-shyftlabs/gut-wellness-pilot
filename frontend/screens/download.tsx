@@ -108,30 +108,38 @@ export function Download() {
 
       <section tabIndex={0} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Report in the PDF" aria-describedby={summaryId}>
         <p id={summaryId} className="sr-only">
-          {/* AI-Pilot [AAP-852]: summary counts the new report sections */}
-          {`Preview of your PDF: ${diet.toLowerCase()} diet plan, ${report.dietPlan.meals.length} meals, ${scores.length} topic scores, ${report.concerns.length} things to look at first, ${report.lifestyle.length} lifestyle tips, with safety notes and the disclaimer.`}
+          {/* AI-Pilot [AAP-852, AAP-853]: summary counts the report sections; plan length from days */}
+          {`Preview of your PDF: ${diet.toLowerCase()} ${report.dietPlan.days.length}-day diet plan, ${scores.length} topic scores, ${report.concerns.length} things to look at first, ${report.lifestyle.length} lifestyle tips, with safety notes and the disclaimer.`}
         </p>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold">Diet plan</h2>
           <DietTag diet={diet} />
         </div>
         <p className="text-sm text-muted-foreground">{report.dietPlan.label}</p>
-        <ul className="flex flex-col gap-2 text-sm">
-          {report.dietPlan.meals.map((m, i) => (
-            <li key={i} className="flex flex-col">
-              <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="font-medium">{m.name}</span>
-                {m.nonVeg && (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-destructive">
-                    <span aria-hidden className="grid size-3.5 shrink-0 place-items-center rounded-sm border border-destructive"><span className="size-1.5 rounded-full bg-destructive" /></span>
-                    Non-vegetarian
-                  </span>
-                )}
-              </span>
-              <span className="text-muted-foreground">{m.items.join(', ')}</span>
+        {/* AI-Pilot [AAP-853]: compact per-day grouping of the 7-day plan */}
+        <ol className="flex flex-col gap-3">
+          {report.dietPlan.days.map(d => (
+            <li key={d.day} className="flex flex-col gap-1">
+              <h3 className="text-sm font-semibold">Day {d.day}</h3>
+              <ul className="flex flex-col gap-1 text-xs">
+                {d.meals.map((m, i) => (
+                  <li key={i} className="flex flex-col break-words">
+                    <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className="font-medium">{m.name}</span>
+                      {m.nonVeg && (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-destructive">
+                          <span aria-hidden className="grid size-3.5 shrink-0 place-items-center rounded-sm border border-destructive"><span className="size-1.5 rounded-full bg-destructive" /></span>
+                          Non-vegetarian
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-muted-foreground">{m.items.join(', ')}</span>
+                  </li>
+                ))}
+              </ul>
             </li>
           ))}
-        </ul>
+        </ol>
         {/* AI-Pilot [AAP-852]: same scores, concerns and lifestyle sections as the PDF, text labels only */}
         {scores.length > 0 && (
           <div className="flex flex-col gap-2 border-t border-border pt-3">

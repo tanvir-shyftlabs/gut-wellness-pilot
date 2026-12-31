@@ -201,20 +201,30 @@ export function Report() {
               <DietTag diet={diet} />
               <p className="max-w-[65ch] text-sm text-muted-foreground">{report.dietPlan.label}</p>
             </div>
-            <ol className="flex flex-col divide-y divide-border">
-              {report.dietPlan.meals.map((m, i) => (
-                <li key={i}>
-                  <Reveal delay={i * 0.05} className="flex flex-col gap-1 py-3 text-sm">
-                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <h3 className="font-medium">{m.name}</h3>
-                      {m.nonVeg && (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-destructive">
-                          <span aria-hidden className="grid size-3.5 shrink-0 place-items-center rounded-sm border border-destructive"><span className="size-1.5 rounded-full bg-destructive" /></span>
-                          Non-vegetarian
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-muted-foreground">{m.items.join(', ')}</p>
+            {/* AI-Pilot [AAP-853]: one section per day, h3 day heading, h4 meal names; days revealed with a capped stagger */}
+            <ol className="flex flex-col gap-8">
+              {report.dietPlan.days.map((d, i) => (
+                <li key={d.day}>
+                  <Reveal delay={Math.min(i * 0.05, 0.3)}>
+                    <section aria-labelledby={`diet-day-${d.day}`} className="flex flex-col gap-1">
+                      <h3 id={`diet-day-${d.day}`} className="font-display text-lg font-semibold">Day {d.day}</h3>
+                      <ol className="flex flex-col divide-y divide-border">
+                        {d.meals.map((m, j) => (
+                          <li key={j} className="flex flex-col gap-1 py-3 text-sm">
+                            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                              <h4 className="font-medium">{m.name}</h4>
+                              {m.nonVeg && (
+                                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-destructive">
+                                  <span aria-hidden className="grid size-3.5 shrink-0 place-items-center rounded-sm border border-destructive"><span className="size-1.5 rounded-full bg-destructive" /></span>
+                                  Non-vegetarian
+                                </span>
+                              )}
+                            </div>
+                            <p className="max-w-[65ch] break-words text-muted-foreground">{m.items.join(', ')}</p>
+                          </li>
+                        ))}
+                      </ol>
+                    </section>
                   </Reveal>
                 </li>
               ))}
