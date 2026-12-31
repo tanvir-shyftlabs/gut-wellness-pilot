@@ -39,6 +39,40 @@ test('per-domain sums', () => {
   assert.equal(r.scores.symptoms, 4);
   assert.equal(r.scores.sleep, 3);
   assert.equal(r.scores.stress, 0);
+  assert.equal(r.scores.activity, 0);
+});
+
+// AI-Pilot [AAP-851]: each stress and activity option gives its draft points.
+const lifestyle: [string, string, 'stress' | 'activity', number][] = [
+  ['stress-days', 'stress-rarely', 'stress', 0],
+  ['stress-days', 'stress-1-2-days', 'stress', 1],
+  ['stress-days', 'stress-3-4-days', 'stress', 2],
+  ['stress-days', 'stress-5-plus-days', 'stress', 3],
+  ['activity-days', 'activity-5-plus-days', 'activity', 0],
+  ['activity-days', 'activity-3-4-days', 'activity', 1],
+  ['activity-days', 'activity-1-2-days', 'activity', 2],
+  ['activity-days', 'activity-rarely', 'activity', 3],
+];
+for (const [questionId, optionId, domain, points] of lifestyle) {
+  test(`${optionId} -> ${domain} ${points}`, () => {
+    const r = score({ ...base, answers: [{ questionId, optionId }] });
+    assert.equal(r.scores[domain], points);
+    for (const other of ['meals', 'hydration', 'sleep', 'symptoms'] as const) assert.equal(r.scores[other], 0, other);
+  });
+}
+
+test('stress and activity add to the other domains without changing them', () => {
+  const r = score({
+    ...base,
+    answers: [
+      { questionId: 'sleep-hours', optionId: 'sleep-under-5h' },
+      { questionId: 'stress-days', optionId: 'stress-3-4-days' },
+      { questionId: 'activity-days', optionId: 'activity-rarely' },
+    ],
+  });
+  assert.equal(r.scores.sleep, 3);
+  assert.equal(r.scores.stress, 2);
+  assert.equal(r.scores.activity, 3);
 });
 
 const ok = { questionId: 'sleep-hours', optionId: 'sleep-under-5h' };

@@ -150,6 +150,55 @@ export const questions: BankQuestion[] = [
       "optionId": "non-vegetarian"
     }
   },
+  // AI-Pilot [AAP-851]: mirrors the stress and activity questions in content/questions.ts.
+  {
+    "id": "stress-days",
+    "topic": "stress",
+    "text": "On how many days in a usual week do you feel stressed?",
+    "why": "Stress can affect digestion and appetite.",
+    "options": [
+      {
+        "id": "stress-rarely",
+        "label": "Rarely or never"
+      },
+      {
+        "id": "stress-1-2-days",
+        "label": "1 to 2 days"
+      },
+      {
+        "id": "stress-3-4-days",
+        "label": "3 to 4 days"
+      },
+      {
+        "id": "stress-5-plus-days",
+        "label": "5 days or more"
+      }
+    ]
+  },
+  {
+    "id": "activity-days",
+    "topic": "activity",
+    "text": "On how many days in a usual week are you active for 30 minutes or more, such as brisk walking?",
+    "why": "Regular movement helps keep digestion moving.",
+    "options": [
+      {
+        "id": "activity-5-plus-days",
+        "label": "5 days or more"
+      },
+      {
+        "id": "activity-3-4-days",
+        "label": "3 to 4 days"
+      },
+      {
+        "id": "activity-1-2-days",
+        "label": "1 to 2 days"
+      },
+      {
+        "id": "activity-rarely",
+        "label": "Rarely or never"
+      }
+    ]
+  },
   {
     "id": "weekly-symptoms",
     "topic": "symptoms",
