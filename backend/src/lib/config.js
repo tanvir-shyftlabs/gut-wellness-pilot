@@ -31,7 +31,8 @@ const schema = z.object({
   AI_FAKE: flag,
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODELS: z.string().optional(),
-  REPORT_MAX_OUTPUT_TOKENS: positiveInt(2048),
+  // AI-Pilot [AAP-853]: room for a 7-day, 28-meal plan plus thinking tokens
+  REPORT_MAX_OUTPUT_TOKENS: positiveInt(8192),
   K_SERVICE: z.string().optional(),
 });
 

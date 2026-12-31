@@ -41,14 +41,17 @@ function buildPrompt({ ageBand, bmiBand, diet, answerTexts, scores, redFlags }) 
   ];
   if (redFlags.length) lines.push('', 'Already flagged for a doctor (do not repeat as advice):', ...redFlags.map((f) => `- ${f.text}`));
   if (excerpts.length) lines.push('', 'Ground your advice in these reviewed references:', ...excerpts);
+  // AI-Pilot [AAP-853]: a 7-day plan, 4 fixed meals per day, varied lunches and dinners
   lines.push(
     '',
     'Return JSON with: concerns (up to 5 short strings), lifestyle (up to 6 short tips),',
-    `and dietPlan with a human label of at most 40 characters (for example "${dietOption.label} 7-day starter plan") and up to 6 meals, each with a name and items.`,
+    `and dietPlan with a human label of at most 40 characters (for example "${dietOption.label} 7-day plan") and exactly 7 days, numbered 1 to 7 in order.`,
+    'Each day has exactly 4 meals, named in this order: Breakfast, Lunch, Evening snack, Dinner. Each meal has 1 to 5 items.',
+    'Vary the week: do not repeat any lunch or dinner in full on another day.',
     diet === 'vegetarian'
-      ? 'The plan is vegetarian: do not mention meat, chicken, fish, seafood or eggs anywhere. Set nonVeg to false on every meal.'
-      : 'The plan is non-vegetarian: set nonVeg to true on any meal that contains meat, fish or eggs.',
-    'Use common Indian home foods.',
+      ? 'The plan is vegetarian: do not mention meat, chicken, fish, seafood or eggs anywhere. Set nonVeg to false on every meal on every day.'
+      : 'The plan is non-vegetarian: set nonVeg to true on any meal on any day that contains meat, fish or eggs.',
+    'Use common Indian home foods, and follow the diet preference, the answers and the scores above.',
   );
   return lines.join('\n');
 }

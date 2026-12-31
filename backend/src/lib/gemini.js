@@ -1,14 +1,14 @@
 const { GoogleGenAI, Type, ThinkingLevel } = require('@google/genai');
 
-// AI-Pilot [AAP-849]: per-call limit; the call is aborted, not just abandoned
-const REQUEST_TIMEOUT_MS = 45000;
+// AI-Pilot [AAP-849, AAP-853]: per-call limit for a full week; 2 calls (120 s) stay under Cloud Run's 300 s default
+const REQUEST_TIMEOUT_MS = 60000;
 // AI-Pilot [AAP-849]: statuses that move the next attempt to the next model
 const FALLBACK_STATUSES = new Set([400, 403, 404, 429, 500, 503]);
 
 const str = { type: Type.STRING };
 const strList = { type: Type.ARRAY, items: str };
 
-// AI-Pilot [AAP-830]: JSON responseSchema mirroring outputSchema in report-guard.js
+// AI-Pilot [AAP-830, AAP-853]: JSON responseSchema mirroring outputSchema in report-guard.js; dietPlan is days of meals
 const responseSchema = {
   type: Type.OBJECT,
   properties: {
@@ -17,34 +17,104 @@ const responseSchema = {
       type: Type.OBJECT,
       properties: {
         label: str,
-        meals: {
+        days: {
           type: Type.ARRAY,
           items: {
             type: Type.OBJECT,
-            properties: { name: str, items: strList, nonVeg: { type: Type.BOOLEAN } },
-            required: ['name', 'items', 'nonVeg'],
+            properties: {
+              day: { type: Type.INTEGER },
+              meals: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: { name: str, items: strList, nonVeg: { type: Type.BOOLEAN } },
+                  required: ['name', 'items', 'nonVeg'],
+                },
+              },
+            },
+            required: ['day', 'meals'],
           },
         },
       },
-      required: ['label', 'meals'],
+      required: ['label', 'days'],
     },
     lifestyle: strList,
   },
   required: ['concerns', 'dietPlan', 'lifestyle'],
 };
 
-// AI-Pilot [AAP-830]: deterministic AI_FAKE fixture, safe for either diet
+// AI-Pilot [AAP-830, AAP-853]: deterministic AI_FAKE fixture, a varied vegetarian week safe for either diet
 const FAKE_OUTPUT = {
   concerns: [
     'Your meal timing may be worth looking at, as late heavy meals can slow digestion.',
     'Drinking a little more water through the day may help keep things regular.',
   ],
   dietPlan: {
-    label: 'Gentle 7-day starter plan',
-    meals: [
-      { name: 'Breakfast', items: ['Vegetable poha with peanuts', 'A glass of buttermilk'], nonVeg: false },
-      { name: 'Lunch', items: ['Moong dal', 'Brown rice', 'Cucumber salad'], nonVeg: false },
-      { name: 'Dinner', items: ['Two phulkas', 'Lauki sabzi', 'Curd'], nonVeg: false },
+    label: 'Gentle 7-day plan',
+    days: [
+      {
+        day: 1,
+        meals: [
+          { name: 'Breakfast', items: ['Vegetable poha with peanuts', 'Buttermilk'], nonVeg: false },
+          { name: 'Lunch', items: ['Moong dal', 'Brown rice', 'Cucumber salad'], nonVeg: false },
+          { name: 'Evening snack', items: ['Roasted chana', 'Lemon water'], nonVeg: false },
+          { name: 'Dinner', items: ['Two phulkas', 'Lauki sabzi', 'Curd'], nonVeg: false },
+        ],
+      },
+      {
+        day: 2,
+        meals: [
+          { name: 'Breakfast', items: ['Vegetable upma', 'Coconut chutney'], nonVeg: false },
+          { name: 'Lunch', items: ['Rajma', 'Steamed rice', 'Carrot salad'], nonVeg: false },
+          { name: 'Evening snack', items: ['Fruit bowl with papaya'], nonVeg: false },
+          { name: 'Dinner', items: ['Vegetable khichdi', 'Curd'], nonVeg: false },
+        ],
+      },
+      {
+        day: 3,
+        meals: [
+          { name: 'Breakfast', items: ['Two idlis', 'Sambar'], nonVeg: false },
+          { name: 'Lunch', items: ['Palak dal', 'Two phulkas', 'Beetroot raita'], nonVeg: false },
+          { name: 'Evening snack', items: ['Sprouts chaat'], nonVeg: false },
+          { name: 'Dinner', items: ['Bajra roti', 'Mixed vegetable sabzi', 'Buttermilk'], nonVeg: false },
+        ],
+      },
+      {
+        day: 4,
+        meals: [
+          { name: 'Breakfast', items: ['Besan chilla', 'Mint chutney'], nonVeg: false },
+          { name: 'Lunch', items: ['Chole', 'Jeera rice', 'Onion salad'], nonVeg: false },
+          { name: 'Evening snack', items: ['A handful of almonds', 'Green tea'], nonVeg: false },
+          { name: 'Dinner', items: ['Two phulkas', 'Tinda sabzi', 'Moong dal'], nonVeg: false },
+        ],
+      },
+      {
+        day: 5,
+        meals: [
+          { name: 'Breakfast', items: ['Dalia with milk', 'A banana'], nonVeg: false },
+          { name: 'Lunch', items: ['Sambar rice', 'Beans poriyal', 'Curd'], nonVeg: false },
+          { name: 'Evening snack', items: ['Makhana roasted in ghee'], nonVeg: false },
+          { name: 'Dinner', items: ['Paneer bhurji', 'Two phulkas', 'Cucumber raita'], nonVeg: false },
+        ],
+      },
+      {
+        day: 6,
+        meals: [
+          { name: 'Breakfast', items: ['Moong dal dosa', 'Tomato chutney'], nonVeg: false },
+          { name: 'Lunch', items: ['Kadhi', 'Steamed rice', 'Bhindi sabzi'], nonVeg: false },
+          { name: 'Evening snack', items: ['Guava slices', 'Buttermilk'], nonVeg: false },
+          { name: 'Dinner', items: ['Vegetable dalia', 'Curd'], nonVeg: false },
+        ],
+      },
+      {
+        day: 7,
+        meals: [
+          { name: 'Breakfast', items: ['Ragi porridge', 'A few walnuts'], nonVeg: false },
+          { name: 'Lunch', items: ['Masoor dal', 'Two jowar rotis', 'Cabbage sabzi'], nonVeg: false },
+          { name: 'Evening snack', items: ['Corn and cucumber chaat'], nonVeg: false },
+          { name: 'Dinner', items: ['Lemon rice', 'Lauki raita', 'Toasted papad'], nonVeg: false },
+        ],
+      },
     ],
   },
   lifestyle: [
