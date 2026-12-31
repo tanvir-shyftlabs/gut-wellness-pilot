@@ -3,7 +3,7 @@ import { dietPreferenceId } from '../question-bank';
 import { visibleQuestions } from './engine';
 import { postReport, ReportError, toReportBody, type ReportBody } from './report';
 
-// AI-Pilot [AAP-836]: request mapping and per-status error mapping for POST /api/report
+// AI-Pilot [AAP-836, AAP-851]: request mapping and per-status error mapping for POST /api/report
 const sessionId = '5b0f0c8e-2a51-4a59-9b0a-3f3d8a0c1e11';
 const basics = { age: 34, gender: 'Another gender', heightCm: 172, weightKg: 74 };
 const vegAnswers = {
@@ -11,6 +11,8 @@ const vegAnswers = {
   'water-intake': ['water-1-2l'],
   'sleep-hours': ['sleep-7-8h'],
   'veg-protein-foods': ['veg-protein-dal', 'veg-protein-eggless'],
+  'stress-days': ['stress-rarely'],
+  'activity-days': ['activity-5-plus-days'],
   'weekly-symptoms': ['symptom-none'],
   'health-conditions': ['condition-none'],
 };

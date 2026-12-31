@@ -27,6 +27,25 @@ test('prompt contains bands, diet and mapped labels', () => {
   assert.match(prompt, /not a diagnosis/);
 });
 
+// AI-Pilot [AAP-851]: stress and activity answers and scores reach the prompt.
+test('prompt contains stress and activity answers and scores', () => {
+  const p = buildPrompt({
+    ageBand: '30-44',
+    bmiBand: 'normal',
+    diet: 'vegetarian',
+    answerTexts: idToText([
+      { questionId: 'stress-days', optionId: 'stress-3-4-days' },
+      { questionId: 'activity-days', optionId: 'activity-rarely' },
+    ]),
+    scores: { stress: 2, activity: 3 },
+    redFlags: [],
+  });
+  assert.match(p, /On how many days in a usual week do you feel stressed\? 3 to 4 days/);
+  assert.match(p, /such as brisk walking\? Rarely or never/);
+  assert.match(p, /- stress: 2/);
+  assert.match(p, /- activity: 3/);
+});
+
 test('prompt has no identifiers, exact values, option ids or placeholder excerpts', () => {
   for (const banned of [SESSION, '37', '23.4', 'female', 'largest-meal-late-dinner', 'veg-protein-dal', PLACEHOLDER_EXCERPT]) {
     assert.ok(!prompt.includes(banned), banned);

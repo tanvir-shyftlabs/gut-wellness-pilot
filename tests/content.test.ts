@@ -50,8 +50,8 @@ test('every scoring rule and red flag references an existing option', () => {
   for (const f of redFlags) for (const w of f.when) assert.ok(hasAnswer(w.questionId, w.optionId), f.id);
 });
 
-test('seven questions with diet branches', () => {
-  assert.equal(questions.length, 7);
+test('nine questions with diet branches', () => {
+  assert.equal(questions.length, 9);
   const cooking = questions.find(q => q.id === 'nonveg-cooking-method');
   assert.deepEqual(cooking?.showWhen, { questionId: 'diet-preference', optionId: 'non-vegetarian' });
   const protein = questions.find(q => q.id === 'veg-protein-foods');
@@ -108,6 +108,22 @@ test('schemas reject bad data', () => {
 
   const withEmail = { ...consentNotice, text: ['Write to someone@example.com'] };
   assert.equal(content.consentNoticeSchema.safeParse(withEmail).success, false);
+});
+
+// AI-Pilot [AAP-851]: stress and activity are draft single-choice questions asked before symptoms.
+test('stress and activity questions are shown to both diets before symptoms', () => {
+  const symptomsAt = questions.findIndex(q => q.id === 'weekly-symptoms');
+  for (const [id, topic] of [['stress-days', 'stress'], ['activity-days', 'activity']]) {
+    const i = questions.findIndex(q => q.id === id);
+    const q = questions[i];
+    assert.ok(q, id);
+    assert.equal(q.topic, topic);
+    assert.equal(q.multi, undefined);
+    assert.equal(q.showWhen, undefined);
+    assert.equal(q.reviewStatus, 'draft');
+    assert.equal(q.options.length, 4);
+    assert.ok(i < symptomsAt, id);
+  }
 });
 
 // AI-Pilot [AAP-824]: age and BMI bands must be contiguous and cover the valid range.

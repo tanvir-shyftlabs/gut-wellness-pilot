@@ -6,7 +6,7 @@ import { SessionProvider, useSession, type Basics } from '@/lib/session';
 import { go } from '@/lib/router';
 import { Questions } from './questions';
 
-// AI-Pilot [AAP-833]: keyboard answering, back, progress, no-storage and finish tests
+// AI-Pilot [AAP-833, AAP-851]: keyboard answering, back, progress, no-storage and finish tests
 vi.mock('@/lib/router', () => ({ go: vi.fn() }));
 
 beforeAll(() => {
@@ -66,12 +66,12 @@ describe('Questions', () => {
 
   it('keeps the earlier answer after Next then Back and updates progress', async () => {
     renderScreen();
-    expect(screen.getByText('1 of 6')).toBeTruthy();
+    expect(screen.getByText('1 of 8')).toBeTruthy();
     fireEvent.click(screen.getAllByRole('radio')[2]);
     fireEvent.click(next());
-    expect(await screen.findByText('2 of 6')).toBeTruthy();
+    expect(await screen.findByText('2 of 8')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(await screen.findByText('1 of 6')).toBeTruthy();
+    expect(await screen.findByText('1 of 8')).toBeTruthy();
     expect((await screen.findAllByRole('radio'))[2].getAttribute('aria-checked')).toBe('true');
   });
 
@@ -79,12 +79,12 @@ describe('Questions', () => {
     localStorage.clear(); sessionStorage.clear();
     renderScreen();
     let prev = '';
-    for (let n = 0; n < 6; n++) {
+    for (let n = 0; n < 8; n++) {
       await waitFor(() => expect(screen.getByRole('heading').textContent).not.toBe(prev));
       prev = screen.getByRole('heading').textContent!;
       fireEvent.click(document.querySelector<HTMLElement>('[role=radio],[role=checkbox]')!);
       fireEvent.click(next());
-      if (n < 5) await screen.findByText(`${n + 2} of 6`);
+      if (n < 7) await screen.findByText(`${n + 2} of 8`);
     }
     expect(go).toHaveBeenCalledWith('generating');
     expect(window.location.search).toBe('');
