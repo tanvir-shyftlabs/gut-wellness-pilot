@@ -65,7 +65,7 @@ const report = {
   scores: { meals: 0, hydration: 2 },
   redFlags: [],
   concerns: ['Drink more water'],
-  dietPlan: { label: 'Vegetarian plan', meals: [{ name: 'Breakfast', items: ['Poha'], nonVeg: false }] },
+  dietPlan: { label: 'Vegetarian plan', days: [{ day: 1, meals: [{ name: 'Breakfast', items: ['Poha'], nonVeg: false }] }] },
   lifestyle: ['Walk after meals'],
   disclaimer: 'Not medical advice.',
 };
@@ -100,6 +100,8 @@ describe('postReport', () => {
   it('maps a network failure and a malformed 200 to status 0', async () => {
     expect(await errorFor(async () => { throw new TypeError('offline'); })).toMatchObject({ status: 0 });
     expect(await errorFor(async () => json(200, { scores: {} }))).toMatchObject({ status: 0 });
+    // AI-Pilot [AAP-853]: an old flat meals list is rejected
+    expect(await errorFor(async () => json(200, { ...report, dietPlan: { label: 'Plan', meals: [] } }))).toMatchObject({ status: 0 });
     expect(await errorFor(async () => new Response('not json', { status: 200 }))).toMatchObject({ status: 0 });
   });
 });

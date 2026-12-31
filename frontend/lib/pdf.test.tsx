@@ -5,19 +5,23 @@ import { describe, expect, it } from 'vitest';
 import type { ReportResponse } from './report';
 import { PlanDocument, buildPlanBlob, pdfFileName, type PlanPdfData } from './pdf';
 
+// AI-Pilot [AAP-853]: 7 days x 4 meals; only day 3 dinner is non-vegetarian
+const MEALS = ['Breakfast', 'Lunch', 'Evening snack', 'Dinner'];
+const week = (items = (name: string, day: number) => [`${name} ${day}`, 'Curd']): ReportResponse['dietPlan']['days'] =>
+  Array.from({ length: 7 }, (_, i) => ({
+    day: i + 1,
+    meals: MEALS.map(name => (i === 2 && name === 'Dinner' ? { name, items: ['Grilled fish', 'Rice'], nonVeg: true } : { name, items: items(name, i + 1), nonVeg: false })),
+  }));
+// AI-Pilot [AAP-853]: maximum allowed plan, 5 items of 80 characters per meal
+const maxWeek = () => week((name, day) => Array.from({ length: 5 }, (_, k) => `${name} ${day}.${k} `.padEnd(80, 'x')));
+
 const report: ReportResponse = {
   contentVersion: '0.1.0',
   scores: { meals: 3, sleep: 0, hydration: 1 },
   redFlags: [{ id: 'blood-in-stool', text: 'Please see a doctor soon.' }],
   consultText: 'Talk to a doctor about these symptoms.',
   concerns: ['Late dinners slow digestion', 'Low water intake'],
-  dietPlan: {
-    label: 'Light non-vegetarian plan',
-    meals: [
-      { name: 'Breakfast', items: ['Poha', 'Curd'], nonVeg: false },
-      { name: 'Dinner', items: ['Grilled fish', 'Rice'], nonVeg: true },
-    ],
-  },
+  dietPlan: { label: 'Light non-vegetarian plan', days: week() },
   lifestyle: ['Walk for 10 minutes after meals', 'Sleep by 11 pm'],
   disclaimer: 'This report cannot diagnose or treat anything.',
 };
@@ -48,6 +52,25 @@ describe('PlanDocument', () => {
     expect(t.match(/Non-vegetarian$/gm)).toHaveLength(1);
   });
 
+  // AI-Pilot [AAP-853]: 7 day headings kept with their meals, 28 unsplittable meals
+  it('has 7 day headings with minPresenceAhead and 28 meals that never split', () => {
+    const els: { type: unknown; props: Record<string, unknown> }[] = [];
+    const walk = (node: ReactNode) => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!isValidElement<Record<string, unknown>>(node)) return;
+      els.push(node as never);
+      walk(node.props.children as ReactNode);
+    };
+    walk(PlanDocument({ ...base, report: { ...report, dietPlan: { label: 'Max plan', days: maxWeek() } } }));
+    const heads = els.filter(e => typeof e.props.children === 'string' && /^Day \d$/.test(e.props.children));
+    expect(heads.map(e => e.props.children)).toEqual(['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7']);
+    heads.forEach(e => expect(e.props.minPresenceAhead).toBeGreaterThan(0));
+    expect(els.filter(e => e.props.wrap === false)).toHaveLength(28);
+    const t = text({ ...base, report: { ...report, dietPlan: { label: 'Max plan', days: maxWeek() } } });
+    expect(t.match(/Non-vegetarian$/gm)).toHaveLength(1);
+    expect(t).toContain(maxWeek()[6].meals[3].items.join(', '));
+  });
+
   it('shows the synthetic line without a receipt, and drops the email line without an email', () => {
     const t = text({ ...base, receiptId: null, synthetic: true, privacyEmail: null });
     expect(t).toContain('Synthetic session — no receipt');
@@ -63,7 +86,7 @@ describe('PlanDocument', () => {
       at.forEach(i => expect(i).toBeGreaterThan(-1));
       expect([...at].sort((a, b) => a - b)).toEqual(at);
     };
-    order(['Diet plan', 'Scores by topic', 'Meal timings: Worth attention', 'Hydration: Some concern', 'Sleep: No concern',
+    order(['Diet plan', 'Day 1', 'Day 7', 'Scores by topic', 'Meal timings: Worth attention', 'Hydration: Some concern', 'Sleep: No concern',
       'Things to look at first', ...report.concerns, 'Lifestyle', ...report.lifestyle, 'When to see a doctor']);
   });
 
@@ -79,7 +102,7 @@ describe('PlanDocument', () => {
       scores: { meals: 3, hydration: 1, sleep: 0, stress: 4, activity: 2, symptoms: 6 },
       concerns: Array.from({ length: 5 }, (_, i) => `${i} ${long('concern ', 25)}`.slice(0, 200)),
       lifestyle: Array.from({ length: 6 }, (_, i) => `${i} ${long('lifestyle ', 20)}`.slice(0, 200)),
-      dietPlan: { label: 'Max plan', meals: Array.from({ length: 6 }, (_, i) => ({ name: `Meal ${i}`, items: Array.from({ length: 8 }, () => long('food ', 16)), nonVeg: i % 2 === 0 })) },
+      dietPlan: { label: 'Max plan', days: maxWeek() },
     };
     const blob = await buildPlanBlob({ ...base, report: max });
     expect(blob.type).toBe('application/pdf');

@@ -22,6 +22,8 @@ const s = StyleSheet.create({
   h2: { fontFamily: 'Helvetica-Bold', fontSize: 13, marginTop: 16, marginBottom: 6 },
   item: { marginBottom: 4 },
   label: { color: muted, marginBottom: 8 },
+  // AI-Pilot [AAP-853]: bold day heading above each day's meals
+  dayHead: { fontFamily: 'Helvetica-Bold', marginTop: 10, marginBottom: 4 },
   meal: { marginBottom: 8 },
   mealHead: { flexDirection: 'row', alignItems: 'center' },
   mealName: { fontFamily: 'Helvetica-Bold' },
@@ -42,18 +44,24 @@ export function PlanDocument({ report, receiptId, synthetic, privacyEmail }: Pla
         <Text style={s.h1}>Your gut wellness plan</Text>
         <Text style={s.label}>{report.dietPlan.label}</Text>
         <Text style={s.h2}>Diet plan</Text>
-        {report.dietPlan.meals.map((m, i) => (
-          <View key={i} style={s.meal} wrap={false}>
-            <View style={s.mealHead}>
-              <Text style={s.mealName}>{m.name}</Text>
-              {m.nonVeg && (
-                <View style={s.nonVeg}>
-                  <View style={s.dot} />
-                  <Text>Non-vegetarian</Text>
+        {/* AI-Pilot [AAP-853]: day heading kept with its first meal; meals never split */}
+        {report.dietPlan.days.map(d => (
+          <View key={d.day}>
+            <Text style={s.dayHead} minPresenceAhead={60}>{`Day ${d.day}`}</Text>
+            {d.meals.map((m, i) => (
+              <View key={i} style={s.meal} wrap={false}>
+                <View style={s.mealHead}>
+                  <Text style={s.mealName}>{m.name}</Text>
+                  {m.nonVeg && (
+                    <View style={s.nonVeg}>
+                      <View style={s.dot} />
+                      <Text>Non-vegetarian</Text>
+                    </View>
+                  )}
                 </View>
-              )}
-            </View>
-            <Text style={s.items}>{m.items.join(', ')}</Text>
+                <Text style={s.items}>{m.items.join(', ')}</Text>
+              </View>
+            ))}
           </View>
         ))}
         {/* AI-Pilot [AAP-852]: scores as text labels, concerns and lifestyle in order; long items may split across pages */}

@@ -10,13 +10,20 @@ export interface ReportMeal {
   nonVeg: boolean;
 }
 
+// AI-Pilot [AAP-853]: one numbered day of the 7-day plan
+export interface ReportDay {
+  day: number;
+  meals: ReportMeal[];
+}
+
 export interface ReportResponse {
   contentVersion: string;
   scores: Record<string, number>;
   redFlags: { id: string; text: string }[];
   consultText?: string;
   concerns: string[];
-  dietPlan: { label: string; meals: ReportMeal[] };
+  // AI-Pilot [AAP-853]: 7 days of 4 meals
+  dietPlan: { label: string; days: ReportDay[] };
   lifestyle: string[];
   disclaimer: string;
 }
@@ -77,7 +84,8 @@ export async function postReport(body: ReportBody): Promise<ReportResponse> {
   if (res.status !== 200) {
     throw new ReportError(res.status, typeof data?.error === 'string' ? data.error : undefined, typeof data?.scope === 'string' ? data.scope : undefined);
   }
-  if (!data || typeof data.scores !== 'object' || !Array.isArray(data.concerns) || !Array.isArray(data.dietPlan?.meals) || !Array.isArray(data.lifestyle) || !Array.isArray(data.redFlags)) {
+  // AI-Pilot [AAP-853]: the plan must carry days
+  if (!data || typeof data.scores !== 'object' || !Array.isArray(data.concerns) || !Array.isArray(data.dietPlan?.days) || !Array.isArray(data.lifestyle) || !Array.isArray(data.redFlags)) {
     throw new ReportError(0);
   }
   return data as ReportResponse;

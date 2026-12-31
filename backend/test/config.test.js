@@ -15,9 +15,9 @@ const defaults = {
   CONSENT_RETENTION_MONTHS: 12,
   // AI-Pilot [AAP-832]: consent daily cap default
   CONSENT_DAILY_CAP: 500,
-  // AI-Pilot [AAP-830, AAP-849]: Gemini defaults; no key and no models unless set
+  // AI-Pilot [AAP-830, AAP-849, AAP-853]: Gemini defaults; no key and no models unless set; tokens fit a 7-day plan
   AI_FAKE: false,
-  REPORT_MAX_OUTPUT_TOKENS: 2048,
+  REPORT_MAX_OUTPUT_TOKENS: 8192,
 };
 
 test('empty env gives defaults', () => {

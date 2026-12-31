@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { go } from '@/lib/router';
 import { track } from '@/lib/track';
 import { buildPlanBlob } from '@/lib/pdf';
@@ -27,19 +27,23 @@ beforeAll(() => {
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 });
 
+// AI-Pilot [AAP-853]: 7 days x 4 meals; only day 3 dinner is non-vegetarian
+const MEALS = ['Breakfast', 'Lunch', 'Evening snack', 'Dinner'];
+const week = (items = (name: string, day: number) => [`${name} ${day}`, 'Curd']): ReportResponse['dietPlan']['days'] =>
+  Array.from({ length: 7 }, (_, i) => ({
+    day: i + 1,
+    meals: MEALS.map(name => (i === 2 && name === 'Dinner' ? { name, items: ['Grilled fish', 'Rice'], nonVeg: true } : { name, items: items(name, i + 1), nonVeg: false })),
+  }));
+// AI-Pilot [AAP-853]: maximum allowed plan, 5 items of 80 characters per meal
+const maxWeek = () => week((name, day) => Array.from({ length: 5 }, (_, k) => `${name} ${day}.${k} `.padEnd(80, 'x')));
+
 const report: ReportResponse = {
   contentVersion: '0.1.0',
   scores: { meals: 3, sleep: 0, hydration: 1 },
   redFlags: [{ id: 'blood-in-stool', text: 'Please see a doctor soon.' }],
   consultText: 'Talk to a doctor about these symptoms.',
   concerns: ['Late dinners slow digestion', 'Low water intake'],
-  dietPlan: {
-    label: 'Light non-vegetarian plan',
-    meals: [
-      { name: 'Breakfast', items: ['Poha', 'Curd'], nonVeg: false },
-      { name: 'Dinner', items: ['Grilled fish', 'Rice'], nonVeg: true },
-    ],
-  },
+  dietPlan: { label: 'Light non-vegetarian plan', days: week() },
   lifestyle: ['Walk for 10 minutes after meals', 'Sleep by 11 pm'],
   disclaimer: 'This report cannot diagnose or treat anything.',
 };
@@ -82,10 +86,23 @@ describe('Download', () => {
     expect(screen.getByText(/24 hours.*72 hours/)).toBeTruthy();
     expect(screen.getByText('gut-wellness-plan-2026-12-30.pdf')).toBeTruthy();
     const preview = screen.getByRole('region', { name: 'Report in the PDF' });
-    expect(document.getElementById(preview.getAttribute('aria-describedby')!)?.textContent).toMatch(/non-vegetarian diet plan, 2 meals/);
+    expect(document.getElementById(preview.getAttribute('aria-describedby')!)?.textContent).toMatch(/non-vegetarian 7-day diet plan, /);
     expect(screen.getByText(report.disclaimer)).toBeTruthy();
     expect(screen.getByText(report.consultText!)).toBeTruthy();
     expect(screen.getAllByText('Non-vegetarian')).toHaveLength(1);
+  });
+
+  // AI-Pilot [AAP-853]: preview groups all 7 days, also at the maximum plan length
+  it('previews all 7 days with their meals, including a maximum-length plan', async () => {
+    session.current = { ...session.current, report: { ...report, dietPlan: { label: 'Max plan', days: maxWeek() } } };
+    render(<Download />);
+    await ready();
+    const preview = screen.getByRole('region', { name: 'Report in the PDF' });
+    const days = within(preview).getAllByRole('heading', { level: 3 }).map(h => h.textContent).filter(t => t!.startsWith('Day '));
+    expect(days).toEqual(['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7']);
+    expect(within(preview).getByText(maxWeek()[6].meals[3].items.join(', '))).toBeTruthy();
+    expect(within(preview).getAllByText('Non-vegetarian')).toHaveLength(1);
+    expect(document.getElementById(preview.getAttribute('aria-describedby')!)?.textContent).toMatch(/7-day diet plan/);
   });
 
   // AI-Pilot [AAP-852]: preview mirrors the PDF's scores, concerns and lifestyle, and the summary counts them
@@ -100,14 +117,15 @@ describe('Download', () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     for (const h of ['Scores by topic', 'Things to look at first', 'Lifestyle']) expect(screen.getByRole('heading', { level: 3, name: h })).toBeTruthy();
     expect(document.getElementById(preview.getAttribute('aria-describedby')!)?.textContent).toBe(
-      'Preview of your PDF: non-vegetarian diet plan, 2 meals, 3 topic scores, 2 things to look at first, 2 lifestyle tips, with safety notes and the disclaimer.');
+      'Preview of your PDF: non-vegetarian 7-day diet plan, 3 topic scores, 2 things to look at first, 2 lifestyle tips, with safety notes and the disclaimer.');
   });
 
   it('omits empty score, concern and lifestyle sections from the preview', async () => {
     session.current = { ...session.current, report: { ...report, scores: {}, concerns: [], lifestyle: [] } };
     render(<Download />);
     await ready();
-    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+    // AI-Pilot [AAP-853]: only the day headings remain
+    expect(screen.getAllByRole('heading', { level: 3 }).every(h => /^Day \d$/.test(h.textContent!))).toBe(true);
   });
 
   it('builds locally, saves, tracks once and makes no request beyond config', async () => {

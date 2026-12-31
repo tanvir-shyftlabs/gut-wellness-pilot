@@ -1,7 +1,7 @@
 // AI-Pilot [AAP-849]: Gemini client: model fallback, timeout abort, no SDK retries, low thinking level, fake mode
 const test = require('node:test');
 const assert = require('node:assert');
-const { generate, parseModels, isAiConfigured, pickModel, assertFakeAllowed, FAKE_OUTPUT } = require('../src/lib/gemini');
+const { generate, parseModels, isAiConfigured, pickModel, assertFakeAllowed, FAKE_OUTPUT, responseSchema } = require('../src/lib/gemini');
 
 const config = { GEMINI_API_KEY: 'AIzaSy-SENTINEL', GEMINI_MODELS: 'model-a, model-b', REPORT_MAX_OUTPUT_TOKENS: 2048 };
 const good = { text: JSON.stringify(FAKE_OUTPUT), candidates: [{ finishReason: 'STOP' }] };
@@ -170,4 +170,16 @@ test('assertFakeAllowed throws on Cloud Run without SYNTHETIC_MODE', () => {
   assert.throws(() => assertFakeAllowed({ AI_FAKE: true, K_SERVICE: 'svc' }), { code: 'ai_fake_in_prod' });
   assert.doesNotThrow(() => assertFakeAllowed({ AI_FAKE: true, K_SERVICE: 'svc', SYNTHETIC_MODE: true }));
   assert.doesNotThrow(() => assertFakeAllowed({ AI_FAKE: true }));
+});
+
+// AI-Pilot [AAP-853]: responseSchema asks for days of meals, not a flat meals list
+test('responseSchema dietPlan is days of meals', () => {
+  const plan = responseSchema.properties.dietPlan;
+  assert.deepStrictEqual(plan.required, ['label', 'days']);
+  assert.ok(!('meals' in plan.properties));
+  const day = plan.properties.days.items;
+  assert.deepStrictEqual(day.required, ['day', 'meals']);
+  assert.strictEqual(day.properties.day.type, 'INTEGER');
+  assert.deepStrictEqual(day.properties.meals.items.required, ['name', 'items', 'nonVeg']);
+  assert.deepStrictEqual(day.properties.meals.items.properties.name.enum, ['Breakfast', 'Lunch', 'Evening snack', 'Dinner']);
 });
