@@ -109,10 +109,10 @@ describe('Questions', () => {
 
   it('every question shows Other as its last option', async () => {
     renderScreen();
-    for (let n = 0; n < 6; n++) {
+    for (let n = 0; n < 8; n++) {
       const options = Array.from(document.querySelectorAll('[role=radio],[role=checkbox]'));
       expect(options.at(-1)!.textContent).toBe('Other (type your answer)');
-      if (n < 5) await answerFirstAndNext();
+      if (n < 7) await answerFirstAndNext();
     }
   });
 
@@ -182,9 +182,9 @@ describe('Questions', () => {
     expect(document.activeElement).toBe(other());
     fireEvent.change(box(), { target: { value: 'Around 4 pm' } });
     fireEvent.click(next());
-    expect(await screen.findByText('2 of 6')).toBeTruthy();
+    expect(await screen.findByText('2 of 8')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(await screen.findByText('1 of 6')).toBeTruthy();
+    expect(await screen.findByText('1 of 8')).toBeTruthy();
     await waitFor(() => expect(box().value).toBe('Around 4 pm'));
     expect(other().getAttribute('aria-checked')).toBe('true');
     expect(document.activeElement).not.toBe(box());
