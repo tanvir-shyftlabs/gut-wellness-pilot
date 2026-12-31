@@ -1,4 +1,4 @@
-// AI-Pilot [AAP-830, AAP-834, AAP-849]: /api/report tests; fake Gemini via AI_FAKE or an injected generator; Firestore cases skip without the emulator
+// AI-Pilot [AAP-830, AAP-834, AAP-849, AAP-853]: /api/report tests; fake Gemini via AI_FAKE or an injected generator; Firestore cases skip without the emulator
 const test = require('node:test');
 const crypto = require('node:crypto');
 const assert = require('node:assert');
@@ -26,6 +26,14 @@ const vegAnswers = {
   'weekly-symptoms': 'symptom-bloating',
   'health-conditions': 'condition-none',
 };
+// AI-Pilot [AAP-853]: FAKE_OUTPUT week with one meal replaced
+const withMeal = (day, index, meal) => ({
+  ...FAKE_OUTPUT,
+  dietPlan: {
+    label: 'Plan',
+    days: FAKE_OUTPUT.dietPlan.days.map((d) => (d.day === day ? { ...d, meals: d.meals.map((m, j) => (j === index ? { ...m, ...meal } : m)) } : d)),
+  },
+});
 const valid = (over = {}) => ({ sessionId: SESSION, basics: { age: 37, gender: 'female', bmi: 23.4 }, diet: 'vegetarian', answers: vegAnswers, ...over });
 
 function freePort() {
@@ -127,7 +135,8 @@ test('happy path returns the contract; consultText only with a red flag; no body
     assert.deepStrictEqual(Object.keys(body), ['contentVersion', 'scores', 'redFlags', 'concerns', 'dietPlan', 'lifestyle', 'disclaimer']);
     assert.deepStrictEqual(body.redFlags, []);
     assert.match(body.disclaimer, /not a medical diagnosis/);
-    assert.ok(body.dietPlan.meals.every((m) => m.nonVeg === false));
+    assert.strictEqual(body.dietPlan.days.length, 7);
+    assert.ok(body.dietPlan.days.every((d) => d.meals.length === 4 && d.meals.every((m) => m.nonVeg === false)));
 
     const flagged = await post(s.url, valid({ answers: { ...vegAnswers, 'weekly-symptoms': ['symptom-bloating', 'symptom-blood-in-stool'] } }));
     assert.strictEqual(flagged.status, 200);
@@ -215,9 +224,9 @@ async function inProcess(generate, env = {}) {
   return { server, url: `http://127.0.0.1:${server.address().port}/api/report` };
 }
 
-test('vegetarian chicken curry twice: exactly one retry, then 502', { skip }, async () => {
+test('vegetarian chicken curry on day 6 twice: exactly one retry, then 502', { skip }, async () => {
   let calls = 0;
-  const chicken = { ...FAKE_OUTPUT, dietPlan: { label: 'Plan', meals: [{ name: 'Dinner', items: ['Chicken curry'], nonVeg: false }] } };
+  const chicken = withMeal(6, 3, { items: ['Chicken curry'] });
   const s = await inProcess(async () => {
     calls++;
     return chicken;
@@ -245,14 +254,17 @@ test('bad first attempt then good second gives 200', { skip }, async () => {
 });
 
 test('non-vegetarian meals get nonVeg from keywords, not the model flag', { skip }, async () => {
-  const out = { ...FAKE_OUTPUT, dietPlan: { label: 'Plan', meals: [{ name: 'Lunch', items: ['Grilled fish'], nonVeg: false }, { name: 'Dinner', items: ['Dal'], nonVeg: true }] } };
+  const fish = withMeal(4, 1, { items: ['Grilled fish'], nonVeg: false });
+  const out = { ...fish, dietPlan: { ...fish.dietPlan, days: fish.dietPlan.days.map((d) => (d.day === 4 ? { ...d, meals: d.meals.map((m, j) => (j === 3 ? { ...m, nonVeg: true } : m)) } : d)) } };
   const s = await inProcess(async () => out);
   const answers = { ...vegAnswers, 'nonveg-cooking-method': 'cooking-grilled-baked' };
   delete answers['veg-protein-foods'];
   try {
     const res = await post(s.url, valid({ diet: 'non-vegetarian', answers }));
     assert.strictEqual(res.status, 200);
-    assert.deepStrictEqual((await res.json()).dietPlan.meals.map((m) => m.nonVeg), [true, false]);
+    const days = (await res.json()).dietPlan.days;
+    assert.deepStrictEqual(days[3].meals.map((m) => m.nonVeg), [false, true, false, false]);
+    assert.strictEqual(days.flatMap((d) => d.meals).filter((m) => m.nonVeg).length, 1);
   } finally {
     s.server.close();
   }
@@ -542,7 +554,7 @@ test('503 then failure: 2 calls, second on the next model, 502 with no key, prom
 
 test('diet mismatch retries the same model and logs diet mismatch', { skip }, async () => {
   const models = [];
-  const chicken = JSON.stringify({ ...FAKE_OUTPUT, dietPlan: { label: 'Plan', meals: [{ name: 'Dinner', items: ['Chicken curry'], nonVeg: false }] } });
+  const chicken = JSON.stringify(withMeal(7, 3, { items: ['Chicken curry'] }));
   const client = { models: { generateContent: async ({ model }) => (models.push(model), { text: chicken, candidates: [{ finishReason: 'STOP' }] }) } };
   const s = await inProcess((p, c, o) => gemini.generate(p, c, o, { client }));
   try {
